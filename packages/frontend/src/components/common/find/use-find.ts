@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useModalDialog } from "../../../providers/modal-dialog-provider.js";
 import { hasCommandModifier } from "../../../utils/platform-utils.js";
-import { FIND_SHORTCUT_SCOPE, type FindResult, type FindShortcutScope, type FindSurfaceHandle } from "./find.types.js";
+import {
+  FIND_SHORTCUT_SCOPE,
+  type FindBarProps,
+  type FindResult,
+  type FindShortcutScope,
+  type FindSurfaceHandle,
+} from "./find.types.js";
+
+interface FindOptions {
+  isEnabled: boolean;
+  /** Identifies the mounted surface, for a host that switches between several */
+  surfaceKey?: string;
+  shortcutScope?: FindShortcutScope;
+}
 
 const FIND_KEY = "f";
 const PAGE_SCOPE: FindShortcutScope = { type: FIND_SHORTCUT_SCOPE.PAGE };
@@ -37,7 +50,7 @@ function isInShortcutScope(scope: FindShortcutScope, openDialogIds: readonly str
  * The bar shows only while enabled; its query and open state outlast a surface switch. A new `surfaceKey` means
  * another surface is mounted: its result is unknown until it reports, and the query is sent to it.
  */
-export function useFind(isEnabled: boolean, surfaceKey: string, shortcutScope: FindShortcutScope = PAGE_SCOPE) {
+export function useFind({ isEnabled, surfaceKey, shortcutScope = PAGE_SCOPE }: FindOptions) {
   const { openDialogIds } = useModalDialog();
   const surfaceRef = useRef<FindSurfaceHandle>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -111,18 +124,25 @@ export function useFind(isEnabled: boolean, surfaceKey: string, shortcutScope: F
     surfaceRef.current?.focus();
   }, []);
 
+  const bar = useMemo<FindBarProps>(
+    () => ({
+      inputRef,
+      query,
+      isCaseSensitive,
+      result,
+      onQueryChange: setQuery,
+      onCaseSensitiveToggle: toggleCaseSensitive,
+      onNext: next,
+      onPrevious: previous,
+      onClose: close,
+    }),
+    [query, isCaseSensitive, result, toggleCaseSensitive, next, previous, close]
+  );
+
   return {
     surfaceRef,
-    inputRef,
     isOpen: isActive,
-    query,
-    isCaseSensitive,
-    result,
-    setQuery,
-    toggleCaseSensitive,
-    next,
-    previous,
-    close,
+    bar,
     isQueryFocused,
     onResult: setResult,
   };

@@ -38,7 +38,7 @@ export function NoteWorkspace({ noteId }: NoteWorkspaceProps) {
   const note = noteId ? getNote(noteId) : undefined;
   const isTextNote = note?.entityType === ENTITY_TYPE.NOTE && note.contentType === NOTE_CONTENT_TYPE.TEXT;
   const isEditing = note?.entityType === ENTITY_TYPE.NOTE && !note.isReadOnly && !isNoteReadMode;
-  const find = useFind(isTextNote, isEditing ? EDITOR_SURFACE_KEY : READER_SURFACE_KEY);
+  const find = useFind({ isEnabled: isTextNote, surfaceKey: isEditing ? EDITOR_SURFACE_KEY : READER_SURFACE_KEY });
   const { isQueryFocused } = find;
   // A reload while the user types a query must not move their keystrokes into the note.
   const shouldEditorFocusOnMount = useCallback(() => !isQueryFocused(), [isQueryFocused]);
@@ -80,19 +80,7 @@ export function NoteWorkspace({ noteId }: NoteWorkspaceProps) {
         }
       />
 
-      {find.isOpen && (
-        <FindBar
-          inputRef={find.inputRef}
-          query={find.query}
-          isCaseSensitive={find.isCaseSensitive}
-          result={find.result}
-          onQueryChange={find.setQuery}
-          onCaseSensitiveToggle={find.toggleCaseSensitive}
-          onNext={find.next}
-          onPrevious={find.previous}
-          onClose={find.close}
-        />
-      )}
+      {find.isOpen && <FindBar {...find.bar} />}
 
       <div className="flex-1 min-h-0">
         {isEditing ? (

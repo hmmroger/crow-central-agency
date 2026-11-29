@@ -51,3 +51,24 @@ export interface FindRange {
 export interface FindMatch extends FindRange {
   itemId: string;
 }
+
+/** The find bar's display state and intents, as `useFind` provides them */
+export interface FindBarProps {
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  query: string;
+  isCaseSensitive: boolean;
+  /** Undefined until the surface reports for the current query */
+  result?: FindResult;
+  onQueryChange: (query: string) => void;
+  onCaseSensitiveToggle: () => void;
+  onNext: () => void;
+  onPrevious: () => void;
+  onClose: () => void;
+}
+
+/** What a surface draws from: its matches, the current one, and a key that changes on every move to a match */
+export interface FindSurfaceState {
+  matches: FindMatch[];
+  currentIndex?: number;
+  revealKey: number;
+}

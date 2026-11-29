@@ -26,8 +26,6 @@ const VISIBLE_TAG_LIMIT = 12;
 /** Backend error code returned when the artifact changed since it was read (optimistic-lock miss) */
 const ARTIFACT_CONFLICT_ERROR_CODE = "conflict";
 
-const FIND_SURFACE_KEY = "content";
-
 interface ArtifactViewerDialogProps {
   artifact: ArtifactMetadata;
   /** The id this dialog was shown with */
@@ -67,7 +65,7 @@ export function ArtifactViewerDialog({ artifact, dialogId, onClose, ref }: Artif
   const [editedContent, setEditedContent] = useState("");
   const isDirty = isEditing && editedContent !== (textContent ?? "");
   const shortcutScope = useMemo<FindShortcutScope>(() => ({ type: FIND_SHORTCUT_SCOPE.DIALOG, dialogId }), [dialogId]);
-  const find = useFind(!isEditing && isMarkdownRenderedContent(data, filename), FIND_SURFACE_KEY, shortcutScope);
+  const find = useFind({ isEnabled: !isEditing && isMarkdownRenderedContent(data, filename), shortcutScope });
 
   const updateContent = useUpdateArtifactContent();
   const { mutateAsync: updateContentAsync, isPending: isSaving, isError, error, reset } = updateContent;
@@ -132,19 +130,7 @@ export function ArtifactViewerDialog({ artifact, dialogId, onClose, ref }: Artif
         <ArtifactTagList tags={tags} maxVisible={VISIBLE_TAG_LIMIT} className="px-3 pt-3" />
       )}
 
-      {find.isOpen && (
-        <FindBar
-          inputRef={find.inputRef}
-          query={find.query}
-          isCaseSensitive={find.isCaseSensitive}
-          result={find.result}
-          onQueryChange={find.setQuery}
-          onCaseSensitiveToggle={find.toggleCaseSensitive}
-          onNext={find.next}
-          onPrevious={find.previous}
-          onClose={find.close}
-        />
-      )}
+      {find.isOpen && <FindBar {...find.bar} />}
 
       {/* Content area with inset background */}
       {isEditing ? (

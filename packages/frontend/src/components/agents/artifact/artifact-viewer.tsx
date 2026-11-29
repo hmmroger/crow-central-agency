@@ -18,8 +18,6 @@ interface ArtifactViewerProps {
   onClose: () => void;
 }
 
-const FIND_SURFACE_KEY = "content";
-
 /**
  * View artifact file content in a slide-over panel.
  * Renders text, markdown, images, or a not-supported message based on content type.
@@ -34,7 +32,7 @@ export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: 
     () => ({ type: FIND_SHORTCUT_SCOPE.REGION, regionRef: panelRef }),
     []
   );
-  const find = useFind(isMarkdownRenderedContent(data, filename), FIND_SURFACE_KEY, shortcutScope);
+  const find = useFind({ isEnabled: isMarkdownRenderedContent(data, filename), shortcutScope });
 
   // The list row that opened the viewer is gone, so focus would otherwise fall outside the panel.
   useEffect(() => {
@@ -64,19 +62,7 @@ export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: 
         </div>
       </div>
 
-      {find.isOpen && (
-        <FindBar
-          inputRef={find.inputRef}
-          query={find.query}
-          isCaseSensitive={find.isCaseSensitive}
-          result={find.result}
-          onQueryChange={find.setQuery}
-          onCaseSensitiveToggle={find.toggleCaseSensitive}
-          onNext={find.next}
-          onPrevious={find.previous}
-          onClose={find.close}
-        />
-      )}
+      {find.isOpen && <FindBar {...find.bar} />}
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-3">
