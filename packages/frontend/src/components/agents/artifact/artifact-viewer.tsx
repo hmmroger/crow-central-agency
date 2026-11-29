@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { ArtifactMetadata } from "@crow-central-agency/shared";
 import {
@@ -36,8 +36,17 @@ export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: 
   );
   const find = useFind(isMarkdownRenderedContent(data, filename), FIND_SURFACE_KEY, shortcutScope);
 
+  // The list row that opened the viewer is gone, so focus would otherwise fall outside the panel.
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
-    <div ref={panelRef} className="flex flex-col h-full border-l border-border-subtle bg-surface">
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      className="flex flex-col h-full border-l border-border-subtle bg-surface outline-none"
+    >
       {/* Header */}
       <div className="flex items-start gap-2 px-3 py-2 border-b border-border-subtle">
         <button
