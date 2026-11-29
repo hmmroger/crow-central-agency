@@ -12,11 +12,13 @@ export function useOpenArtifactViewer() {
   const { showDialog } = useModalDialog();
   return useCallback(
     (artifact: ArtifactMetadata) => {
+      const dialogId = `${ARTIFACT_VIEWER_DIALOG_ID}-${artifact.entityId}-${artifact.filename}`;
       showDialog({
-        id: `${ARTIFACT_VIEWER_DIALOG_ID}-${artifact.entityId}-${artifact.filename}`,
+        id: dialogId,
         component: ArtifactViewerDialog,
         componentProps: {
           artifact,
+          dialogId,
         },
         title: artifact.filename,
         className: "w-(--width-editor-dialog) max-w-5xl max-h-(--max-height-editor-dialog) flex flex-col",
