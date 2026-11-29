@@ -1,20 +1,28 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode, type Ref } from "react";
 import { FIND_CURRENT_CLASS, FIND_MATCH_CLASS } from "../../../utils/marked-config.js";
-import type { FindRange } from "./find.types.js";
+import { cn } from "../../../utils/cn.js";
+import { useFindSurface } from "./use-find-surface.js";
+import type { FindResult, FindSurfaceHandle } from "./find.types.js";
 
 interface PlainTextFindViewProps {
+  itemId: string;
   text: string;
-  /** In text order, non-overlapping */
-  matches: FindRange[];
-  currentIndex?: number;
-  /** Each change scrolls the current match into view */
-  revealKey?: number;
+  findRef: Ref<FindSurfaceHandle>;
+  onFindResult: (result?: FindResult) => void;
   className?: string;
 }
 
-/** Raw text with its find matches highlighted */
-export function PlainTextFindView({ text, matches, currentIndex, revealKey, className }: PlainTextFindViewProps) {
+/** Raw text as a find surface: the text as given is searched, and its matches are highlighted */
+export function PlainTextFindView({ itemId, text, findRef, onFindResult, className }: PlainTextFindViewProps) {
+  const containerRef = useRef<HTMLPreElement>(null);
   const currentRef = useRef<HTMLElement>(null);
+  const items = useMemo(() => [{ id: itemId, text }], [itemId, text]);
+  const { matches, currentIndex, revealKey } = useFindSurface({
+    items,
+    containerRef,
+    onResult: onFindResult,
+    ref: findRef,
+  });
 
   const segments = useMemo(() => {
     const nodes: ReactNode[] = [];
@@ -39,10 +47,12 @@ export function PlainTextFindView({ text, matches, currentIndex, revealKey, clas
   }, [text, matches, currentIndex]);
 
   useEffect(() => {
-    if (revealKey !== undefined) {
-      currentRef.current?.scrollIntoView({ block: "center" });
-    }
+    currentRef.current?.scrollIntoView({ block: "center" });
   }, [revealKey]);
 
-  return <pre className={className}>{segments}</pre>;
+  return (
+    <pre ref={containerRef} tabIndex={-1} className={cn("outline-none", className)}>
+      {segments}
+    </pre>
+  );
 }

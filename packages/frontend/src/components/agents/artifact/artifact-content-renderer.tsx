@@ -1,18 +1,14 @@
-import { useEffect, useMemo, useRef, type Ref } from "react";
+import { useEffect, type Ref } from "react";
 import type { EntityType } from "@crow-central-agency/shared";
-import {
-  isMarkdownRenderedContent,
-  useArtifactContentQuery,
-} from "../../../hooks/queries/use-artifact-content-query.js";
+import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
 import type { BinaryArtifactContent } from "../../../hooks/queries/use-artifact-content-query.js";
-import { lexMarkdown } from "../../../utils/marked-config.js";
-import { MarkdownDocumentRenderer } from "../../common/markdown/markdown-document-renderer.js";
 import { ImageViewer } from "../../common/image-viewer.js";
 import { AudioPlayer } from "../../common/audio-player.js";
-import { buildMarkdownFindText, toTokenMarks } from "../../common/find/markdown-find.js";
-import { useFindSurface } from "../../common/find/use-find-surface.js";
 import { PlainTextFindView } from "../../common/find/plain-text-find-view.js";
+import { MarkdownArtifactView } from "./markdown-artifact-view.js";
 import type { FindResult, FindSurfaceHandle } from "../../common/find/find.types.js";
+
+const MARKDOWN_RENDERED_EXTENSIONS = new Set([".md", ".docx"]);
 
 interface ArtifactContentRendererProps {
   entityType: EntityType;
@@ -39,27 +35,6 @@ export function ArtifactContentRenderer({
   onFindResult,
 }: ArtifactContentRendererProps) {
   const { data, isLoading: loading, isError } = useArtifactContentQuery(entityType, entityId, filename);
-  const isMarkdown = isMarkdownRenderedContent(data, filename);
-  const textContent = data?.type === "text" ? data.content : undefined;
-  const markdownDocument = useMemo(
-    () => (isMarkdown && textContent !== undefined ? lexMarkdown(textContent) : undefined),
-    [isMarkdown, textContent]
-  );
-  const markdownFindText = useMemo(
-    () => (markdownDocument ? buildMarkdownFindText(markdownDocument) : undefined),
-    [markdownDocument]
-  );
-  const findItemText = markdownFindText ? markdownFindText.text : textContent;
-  const findItems = useMemo(
-    () => (findItemText === undefined ? [] : [{ id: filename, text: findItemText }]),
-    [findItemText, filename]
-  );
-  const contentRef = useRef<HTMLDivElement>(null);
-  const find = useFindSurface({ items: findItems, containerRef: contentRef, onResult: onFindResult, ref: findRef });
-  const markdownMarks = useMemo(
-    () => (markdownFindText ? toTokenMarks(markdownFindText, find.matches, find.currentIndex) : undefined),
-    [markdownFindText, find.matches, find.currentIndex]
-  );
 
   useEffect(() => {
     return () => {
@@ -85,24 +60,20 @@ export function ArtifactContentRenderer({
     return <BinaryArtifactView data={data} filename={filename} />;
   }
 
+  if (isMarkdownRendered(filename)) {
+    return (
+      <MarkdownArtifactView filename={filename} content={data.content} findRef={findRef} onFindResult={onFindResult} />
+    );
+  }
+
   return (
-    <div ref={contentRef} tabIndex={-1} className="outline-none">
-      {markdownDocument ? (
-        <MarkdownDocumentRenderer
-          markdownDocument={markdownDocument}
-          marks={markdownMarks}
-          revealKey={find.revealKey}
-        />
-      ) : (
-        <PlainTextFindView
-          text={data.content}
-          matches={find.matches}
-          currentIndex={find.currentIndex}
-          revealKey={find.revealKey}
-          className="text-xs font-mono text-text-neutral whitespace-pre-wrap"
-        />
-      )}
-    </div>
+    <PlainTextFindView
+      itemId={filename}
+      text={data.content}
+      findRef={findRef}
+      onFindResult={onFindResult}
+      className="text-xs font-mono text-text-neutral whitespace-pre-wrap"
+    />
   );
 }
 
@@ -120,4 +91,13 @@ function BinaryArtifactView({ data, filename }: BinaryArtifactViewProps) {
       <p className="text-sm text-text-muted italic">Preview not supported for this file type ({data.mimeType})</p>
     </div>
   );
+}
+
+function isMarkdownRendered(filename: string): boolean {
+  const dotIndex = filename.lastIndexOf(".");
+  if (dotIndex === -1) {
+    return false;
+  }
+
+  return MARKDOWN_RENDERED_EXTENSIONS.has(filename.slice(dotIndex).toLowerCase());
 }

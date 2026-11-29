@@ -19,21 +19,6 @@ export interface BinaryArtifactContent {
 
 export type ArtifactContent = TextArtifactContent | BinaryArtifactContent;
 
-const MARKDOWN_RENDERED_EXTENSIONS = new Set([".md", ".docx"]);
-
-/** Fetched text that is shown as rendered markdown rather than raw */
-export function isMarkdownRenderedContent(
-  content: ArtifactContent | undefined,
-  filename: string
-): content is TextArtifactContent {
-  if (content?.type !== "text") {
-    return false;
-  }
-
-  const dotIndex = filename.lastIndexOf(".");
-  return dotIndex !== -1 && MARKDOWN_RENDERED_EXTENSIONS.has(filename.slice(dotIndex).toLowerCase());
-}
-
 function getArtifactPath(entityType: EntityType, entityId: string, filename: string): string {
   const prefix = entityType === ENTITY_TYPE.AGENT ? "agents" : "circles";
   return `/${prefix}/${entityId}/artifacts/${encodeURIComponent(filename)}`;
