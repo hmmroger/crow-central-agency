@@ -6,10 +6,7 @@ import type { ArtifactMetadata } from "@crow-central-agency/shared";
 import { ArtifactContentRenderer } from "./artifact-content-renderer.js";
 import { ArtifactTagList } from "./artifact-tag-list.js";
 import { canUserEditArtifactContent } from "./artifact-permissions.js";
-import {
-  isMarkdownRenderedContent,
-  useArtifactContentQuery,
-} from "../../../hooks/queries/use-artifact-content-query.js";
+import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
 import { FindBar } from "../../common/find/find-bar.js";
 import { useFind } from "../../common/find/use-find.js";
 import { FIND_SHORTCUT_SCOPE, type FindShortcutScope } from "../../common/find/find.types.js";
@@ -65,7 +62,7 @@ export function ArtifactViewerDialog({ artifact, dialogId, onClose, ref }: Artif
   const [editedContent, setEditedContent] = useState("");
   const isDirty = isEditing && editedContent !== (textContent ?? "");
   const shortcutScope = useMemo<FindShortcutScope>(() => ({ type: FIND_SHORTCUT_SCOPE.DIALOG, dialogId }), [dialogId]);
-  const find = useFind({ isEnabled: !isEditing && isMarkdownRenderedContent(data, filename), shortcutScope });
+  const find = useFind({ isEnabled: !isEditing && textContent !== undefined, shortcutScope });
 
   const updateContent = useUpdateArtifactContent();
   const { mutateAsync: updateContentAsync, isPending: isSaving, isError, error, reset } = updateContent;

@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { ArtifactMetadata } from "@crow-central-agency/shared";
-import {
-  isMarkdownRenderedContent,
-  useArtifactContentQuery,
-} from "../../../hooks/queries/use-artifact-content-query.js";
+import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
 import { FindBar } from "../../common/find/find-bar.js";
 import { useFind } from "../../common/find/use-find.js";
 import { FIND_SHORTCUT_SCOPE, type FindShortcutScope } from "../../common/find/find.types.js";
@@ -32,7 +29,7 @@ export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: 
     () => ({ type: FIND_SHORTCUT_SCOPE.REGION, regionRef: panelRef }),
     []
   );
-  const find = useFind({ isEnabled: isMarkdownRenderedContent(data, filename), shortcutScope });
+  const find = useFind({ isEnabled: data?.type === "text", shortcutScope });
 
   // The list row that opened the viewer is gone, so focus would otherwise fall outside the panel.
   useEffect(() => {

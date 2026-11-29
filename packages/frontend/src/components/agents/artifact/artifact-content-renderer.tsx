@@ -4,12 +4,14 @@ import {
   isMarkdownRenderedContent,
   useArtifactContentQuery,
 } from "../../../hooks/queries/use-artifact-content-query.js";
-import type { ArtifactContent } from "../../../hooks/queries/use-artifact-content-query.js";
+import type { BinaryArtifactContent } from "../../../hooks/queries/use-artifact-content-query.js";
 import { lexMarkdown } from "../../../utils/marked-config.js";
 import { MarkdownDocumentRenderer } from "../../common/markdown/markdown-document-renderer.js";
 import { ImageViewer } from "../../common/image-viewer.js";
 import { AudioPlayer } from "../../common/audio-player.js";
-import { useMarkdownFind } from "../../common/find/use-markdown-find.js";
+import { buildMarkdownFindText, toTokenMarks } from "../../common/find/markdown-find.js";
+import { useFindSurface } from "../../common/find/use-find-surface.js";
+import { PlainTextFindView } from "../../common/find/plain-text-find-view.js";
 import type { FindResult, FindSurfaceHandle } from "../../common/find/find.types.js";
 
 interface ArtifactContentRendererProps {
@@ -20,14 +22,14 @@ interface ArtifactContentRendererProps {
   onFindResult: (result?: FindResult) => void;
 }
 
-interface ArtifactContentViewProps {
-  data: ArtifactContent;
+interface BinaryArtifactViewProps {
+  data: BinaryArtifactContent;
   filename: string;
 }
 
 /**
  * Fetch and render artifact content. Handles text/markdown/image/binary,
- * loading/error states, and blob URL cleanup on unmount. Rendered markdown is the find surface.
+ * loading/error states, and blob URL cleanup on unmount. Text, rendered or raw, is the find surface.
  */
 export function ArtifactContentRenderer({
   entityType,
@@ -37,19 +39,27 @@ export function ArtifactContentRenderer({
   onFindResult,
 }: ArtifactContentRendererProps) {
   const { data, isLoading: loading, isError } = useArtifactContentQuery(entityType, entityId, filename);
-  const markdownContent = isMarkdownRenderedContent(data, filename) ? data.content : undefined;
+  const isMarkdown = isMarkdownRenderedContent(data, filename);
+  const textContent = data?.type === "text" ? data.content : undefined;
   const markdownDocument = useMemo(
-    () => (markdownContent === undefined ? undefined : lexMarkdown(markdownContent)),
-    [markdownContent]
+    () => (isMarkdown && textContent !== undefined ? lexMarkdown(textContent) : undefined),
+    [isMarkdown, textContent]
   );
-  const markdownRef = useRef<HTMLDivElement>(null);
-  const find = useMarkdownFind({
-    itemId: filename,
-    markdownDocument,
-    containerRef: markdownRef,
-    onResult: onFindResult,
-    ref: findRef,
-  });
+  const markdownFindText = useMemo(
+    () => (markdownDocument ? buildMarkdownFindText(markdownDocument) : undefined),
+    [markdownDocument]
+  );
+  const findItemText = markdownFindText ? markdownFindText.text : textContent;
+  const findItems = useMemo(
+    () => (findItemText === undefined ? [] : [{ id: filename, text: findItemText }]),
+    [findItemText, filename]
+  );
+  const contentRef = useRef<HTMLDivElement>(null);
+  const find = useFindSurface({ items: findItems, containerRef: contentRef, onResult: onFindResult, ref: findRef });
+  const markdownMarks = useMemo(
+    () => (markdownFindText ? toTokenMarks(markdownFindText, find.matches, find.currentIndex) : undefined),
+    [markdownFindText, find.matches, find.currentIndex]
+  );
 
   useEffect(() => {
     return () => {
@@ -71,22 +81,32 @@ export function ArtifactContentRenderer({
     return <span className="text-sm text-text-muted">No content</span>;
   }
 
-  if (markdownDocument) {
-    return (
-      <div ref={markdownRef} tabIndex={-1} className="outline-none">
-        <MarkdownDocumentRenderer markdownDocument={markdownDocument} marks={find?.marks} revealKey={find?.revealKey} />
-      </div>
-    );
+  if (data.type === "binary") {
+    return <BinaryArtifactView data={data} filename={filename} />;
   }
 
-  return <ArtifactContentView data={data} filename={filename} />;
+  return (
+    <div ref={contentRef} tabIndex={-1} className="outline-none">
+      {markdownDocument ? (
+        <MarkdownDocumentRenderer
+          markdownDocument={markdownDocument}
+          marks={markdownMarks}
+          revealKey={find.revealKey}
+        />
+      ) : (
+        <PlainTextFindView
+          text={data.content}
+          matches={find.matches}
+          currentIndex={find.currentIndex}
+          revealKey={find.revealKey}
+          className="text-xs font-mono text-text-neutral whitespace-pre-wrap"
+        />
+      )}
+    </div>
+  );
 }
 
-function ArtifactContentView({ data, filename }: ArtifactContentViewProps) {
-  if (data.type === "text") {
-    return <pre className="text-xs font-mono text-text-neutral whitespace-pre-wrap">{data.content}</pre>;
-  }
-
+function BinaryArtifactView({ data, filename }: BinaryArtifactViewProps) {
   if (data.mimeType.startsWith("image/")) {
     return <ImageViewer src={data.blobUrl} alt={filename} filename={filename} />;
   }

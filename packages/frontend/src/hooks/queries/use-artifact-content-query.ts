@@ -10,7 +10,7 @@ interface TextArtifactContent {
   content: string;
 }
 
-interface BinaryArtifactContent {
+export interface BinaryArtifactContent {
   type: "binary";
   filename: string;
   blobUrl: string;
