@@ -260,6 +260,7 @@ export function useGraphInstance(
       }
 
       setTooltip({
+        nodeId: node,
         x: Math.max(0, tooltipX),
         y: Math.max(0, tooltipY),
         label: graph.getNodeAttribute(node, "label"),
@@ -279,19 +280,22 @@ export function useGraphInstance(
       sigma.getCamera().animatedReset({ duration: CAMERA_ANIMATION_DURATION });
     };
 
+    const isVisible = (node: string) => !visibleNodeIdsRef.current || visibleNodeIdsRef.current.has(node);
+    const getVisibleHoveredNode = () => (hoveredNode && isVisible(hoveredNode) ? hoveredNode : null);
+
     sigma.setSetting("nodeReducer", (node, data) => {
-      const visibleIds = visibleNodeIdsRef.current;
-      if (visibleIds && !visibleIds.has(node)) {
+      if (!isVisible(node)) {
         return { ...data, hidden: true };
       }
 
+      const visibleHoveredNode = getVisibleHoveredNode();
       const isFragment = graph.getNodeAttribute(node, "entityType") === ENTITY_TYPE.FRAGMENT;
-      const isHovered = node === hoveredNode;
+      const isHovered = node === visibleHoveredNode;
 
       // Fragments never render a persistent label; the tooltip reveals it on hover.
       const label = isFragment ? "" : data.label;
 
-      if (!hoveredNode) {
+      if (!visibleHoveredNode) {
         return { ...data, label };
       }
 
@@ -303,13 +307,14 @@ export function useGraphInstance(
     });
 
     sigma.setSetting("edgeReducer", (edge, data) => {
-      if (!hoveredNode) {
+      const visibleHoveredNode = getVisibleHoveredNode();
+      if (!visibleHoveredNode) {
         return data;
       }
 
       const source = graph.source(edge);
       const target = graph.target(edge);
-      if (source === hoveredNode || target === hoveredNode) {
+      if (source === visibleHoveredNode || target === visibleHoveredNode) {
         return { ...data, color: GRAPH_COLORS.edgeHighlight, zIndex: 1 };
       }
 
@@ -427,7 +432,9 @@ export function useGraphInstance(
     }
   }, []);
 
-  return { graphRef, sigmaRef, tooltip, resetLayout, frameVisibleNodes };
+  const visibleTooltip = tooltip && (!visibleNodeIds || visibleNodeIds.has(tooltip.nodeId)) ? tooltip : undefined;
+
+  return { graphRef, sigmaRef, tooltip: visibleTooltip, resetLayout, frameVisibleNodes };
 }
 
 // ---------------------------------------------------------------------------
