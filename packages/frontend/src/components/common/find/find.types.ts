@@ -66,9 +66,15 @@ export interface FindBarProps {
   onClose: () => void;
 }
 
-/** What a surface draws from: its matches, the current one, and a key that changes on every move to a match */
-export interface FindSurfaceState {
+/** The matches a surface draws, around the current one */
+export interface FindDrawWindow {
   matches: FindMatch[];
+  /** Index into `matches` */
   currentIndex?: number;
+}
+
+/** What a surface draws from: its draw window and a key that changes on every move to a match */
+export interface FindSurfaceState {
+  drawWindow: FindDrawWindow;
   revealKey: number;
 }

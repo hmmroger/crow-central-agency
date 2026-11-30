@@ -17,7 +17,7 @@ export function PlainTextFindView({ itemId, text, findRef, onFindResult, classNa
   const containerRef = useRef<HTMLPreElement>(null);
   const currentRef = useRef<HTMLElement>(null);
   const items = useMemo(() => [{ id: itemId, text }], [itemId, text]);
-  const { matches, currentIndex, revealKey } = useFindSurface({
+  const { drawWindow, revealKey } = useFindSurface({
     items,
     containerRef,
     onResult: onFindResult,
@@ -27,8 +27,8 @@ export function PlainTextFindView({ itemId, text, findRef, onFindResult, classNa
   const segments = useMemo(() => {
     const nodes: ReactNode[] = [];
     let offset = 0;
-    matches.forEach((match, index) => {
-      const isCurrent = index === currentIndex;
+    drawWindow.matches.forEach((match, index) => {
+      const isCurrent = index === drawWindow.currentIndex;
       nodes.push(
         text.slice(offset, match.start),
         <mark
@@ -44,7 +44,7 @@ export function PlainTextFindView({ itemId, text, findRef, onFindResult, classNa
     nodes.push(text.slice(offset));
 
     return nodes;
-  }, [text, matches, currentIndex]);
+  }, [text, drawWindow]);
 
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "center" });

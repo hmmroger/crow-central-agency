@@ -32,10 +32,11 @@ export function useMarkdownFind({
     [markdownDocument]
   );
   const items = useMemo(() => (findText ? [{ id: itemId, text: findText.text }] : []), [findText, itemId]);
-  const { matches, currentIndex, revealKey } = useFindSurface({ items, containerRef, onResult, ref });
+  const { drawWindow, revealKey } = useFindSurface({ items, containerRef, onResult, ref });
 
   return useMemo(
-    () => (findText ? { marks: toTokenMarks(findText, matches, currentIndex), revealKey } : undefined),
-    [findText, matches, currentIndex, revealKey]
+    () =>
+      findText ? { marks: toTokenMarks(findText, drawWindow.matches, drawWindow.currentIndex), revealKey } : undefined,
+    [findText, drawWindow, revealKey]
   );
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref, type RefObject } from "react";
-import { locateCurrentMatch, matchFindItems } from "./find-matcher.js";
+import { locateCurrentMatch, matchFindItems, sliceDrawWindow } from "./find-matcher.js";
 import type { FindItem, FindMatch, FindQuery, FindResult, FindSurfaceHandle, FindSurfaceState } from "./find.types.js";
+
+const DRAW_WINDOW_SIZE = 1000;
 
 interface FindSurfaceOptions {
   /** Empty until the content is loaded */
@@ -20,12 +22,14 @@ interface FindSurfaceQueryState {
 
 /**
  * The state every find surface shares: its query, current match, stepping and reveal key, and the handle its
- * host drives. Matches are recounted whenever the items change; the surface only supplies items and draws.
+ * host drives. Matches are recounted whenever the items change; the surface only supplies items and draws its
+ * draw window.
  */
 export function useFindSurface({ items, containerRef, onResult, ref }: FindSurfaceOptions): FindSurfaceState {
   const [{ query, current, revealKey }, setState] = useState<FindSurfaceQueryState>({ revealKey: 0 });
   const matches = useMemo(() => (query ? matchFindItems(items, query) : []), [items, query]);
   const currentIndex = useMemo(() => locateCurrentMatch(items, matches, current), [items, matches, current]);
+  const drawWindow = useMemo(() => sliceDrawWindow(matches, DRAW_WINDOW_SIZE, currentIndex), [matches, currentIndex]);
 
   useEffect(() => {
     onResult(query ? { currentIndex, total: matches.length } : undefined);
@@ -66,5 +70,5 @@ export function useFindSurface({ items, containerRef, onResult, ref }: FindSurfa
     [step, containerRef]
   );
 
-  return { matches, currentIndex, revealKey };
+  return { drawWindow, revealKey };
 }
