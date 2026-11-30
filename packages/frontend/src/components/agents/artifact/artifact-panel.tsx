@@ -7,6 +7,7 @@ import { useConfirmDialog } from "../../../hooks/dialogs/use-confirm-dialog.js";
 import { useOpenArtifactViewer } from "./use-open-artifact-viewer.js";
 import { ArtifactItem } from "./artifact-item.js";
 import { ArtifactFilter } from "./artifact-filter.js";
+import { normalizeArtifactNameTerm } from "./artifact-name-term.js";
 import { ArtifactViewer } from "./artifact-viewer.js";
 
 interface ArtifactPanelProps {
@@ -74,7 +75,7 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
   // Ignore any selected tag no longer present in the list (e.g. after a refetch)
   const activeTags = useMemo(() => selectedTags.filter((tag) => allTags.includes(tag)), [selectedTags, allTags]);
 
-  const filterTerm = filterText.trim().toLowerCase();
+  const filterTerm = normalizeArtifactNameTerm(filterText);
 
   const filteredArtifacts = useMemo(() => {
     const activeNameTerms = filterTerm.length > 0 ? nameTerms.concat(filterTerm) : nameTerms;
@@ -83,7 +84,7 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
     }
 
     return artifacts.filter((artifact) => {
-      const filename = artifact.filename.toLowerCase();
+      const filename = normalizeArtifactNameTerm(artifact.filename);
       return (
         activeNameTerms.every((term) => filename.includes(term)) &&
         activeTags.every((tag) => artifact.tags?.includes(tag))
@@ -181,7 +182,6 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
             selectedTags={activeTags}
             nameTerms={nameTerms}
             filterText={filterText}
-            filterTerm={filterTerm}
             onFilterTextChange={setFilterText}
             onToggleTag={handleToggleTag}
             onToggleNameTerm={handleToggleNameTerm}

@@ -8,6 +8,7 @@ import { useComboboxDropdown } from "../../common/use-combobox-dropdown.js";
 import { ChipRow } from "../../common/chip-row.js";
 import { TagChip } from "./tag-chip.js";
 import { ArtifactNameChip } from "./artifact-name-chip.js";
+import { normalizeArtifactNameTerm } from "./artifact-name-term.js";
 
 const FILTER_OPTION_KIND = {
   NAME: "name",
@@ -29,8 +30,6 @@ interface ArtifactFilterProps {
   nameTerms: string[];
   /** Raw text in the input */
   filterText: string;
-  /** `filterText` normalized as a name term */
-  filterTerm: string;
   onFilterTextChange: (text: string) => void;
   onToggleTag: (tag: string) => void;
   onToggleNameTerm: (term: string) => void;
@@ -49,7 +48,6 @@ export function ArtifactFilter({
   selectedTags,
   nameTerms,
   filterText,
-  filterTerm,
   onFilterTextChange,
   onToggleTag,
   onToggleNameTerm,
@@ -58,6 +56,7 @@ export function ArtifactFilter({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const tagCandidate = normalizeTagName(filterText);
+  const filterTerm = normalizeArtifactNameTerm(filterText);
 
   const options = useMemo<FilterOption[]>(() => {
     const tagOptions = availableTags
@@ -183,7 +182,7 @@ export function ArtifactFilter({
                   <Search className="h-3 w-3 shrink-0 text-text-muted" />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="sr-only">Filter by name: </span>
-                    {filterText.trim()}
+                    {option.value}
                   </span>
                 </>
               ) : (
