@@ -6,7 +6,7 @@ import { deleteAgentArtifact, deleteCircleArtifact, unwrapResponse } from "../..
 import { useConfirmDialog } from "../../../hooks/dialogs/use-confirm-dialog.js";
 import { useOpenArtifactViewer } from "./use-open-artifact-viewer.js";
 import { ArtifactItem } from "./artifact-item.js";
-import { TagCombobox } from "./tag-combobox.js";
+import { ArtifactFilter } from "./artifact-filter.js";
 import { ArtifactViewer } from "./artifact-viewer.js";
 
 interface ArtifactPanelProps {
@@ -29,6 +29,8 @@ function buildArtifactKey(artifact: ArtifactMetadata): string {
 export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, label }: ArtifactPanelProps) {
   const [selectedKey, setSelectedKey] = useState<string | undefined>(undefined);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [nameTerms, setNameTerms] = useState<string[]>([]);
+  const [filterText, setFilterText] = useState("");
 
   const handleRefresh = useCallback(() => {
     onRefresh();
@@ -72,13 +74,22 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
   // Ignore any selected tag no longer present in the list (e.g. after a refetch)
   const activeTags = useMemo(() => selectedTags.filter((tag) => allTags.includes(tag)), [selectedTags, allTags]);
 
+  const filterTerm = filterText.trim().toLowerCase();
+
   const filteredArtifacts = useMemo(() => {
-    if (activeTags.length === 0) {
+    const activeNameTerms = filterTerm.length > 0 ? nameTerms.concat(filterTerm) : nameTerms;
+    if (activeTags.length === 0 && activeNameTerms.length === 0) {
       return artifacts;
     }
 
-    return artifacts.filter((artifact) => activeTags.every((tag) => artifact.tags?.includes(tag)));
-  }, [artifacts, activeTags]);
+    return artifacts.filter((artifact) => {
+      const filename = artifact.filename.toLowerCase();
+      return (
+        activeNameTerms.every((term) => filename.includes(term)) &&
+        activeTags.every((tag) => artifact.tags?.includes(tag))
+      );
+    });
+  }, [artifacts, activeTags, nameTerms, filterTerm]);
 
   const handleToggleTag = useCallback(
     (tag: string) => {
@@ -91,8 +102,16 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
     [allTags]
   );
 
-  const handleClearTags = useCallback(() => {
+  const handleToggleNameTerm = useCallback((term: string) => {
+    setNameTerms((current) =>
+      current.includes(term) ? current.filter((value) => value !== term) : current.concat(term)
+    );
+  }, []);
+
+  const handleClearFilter = useCallback(() => {
     setSelectedTags([]);
+    setNameTerms([]);
+    setFilterText("");
   }, []);
 
   const handleDelete = useCallback(
@@ -155,14 +174,18 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
         </div>
       </div>
 
-      {/* Tag filter — only shown when the list carries tags */}
-      {allTags.length > 0 && (
+      {artifacts.length > 0 && (
         <div className="px-3 py-2 border-b border-border-subtle">
-          <TagCombobox
+          <ArtifactFilter
             availableTags={allTags}
             selectedTags={activeTags}
-            onToggle={handleToggleTag}
-            onClear={handleClearTags}
+            nameTerms={nameTerms}
+            filterText={filterText}
+            filterTerm={filterTerm}
+            onFilterTextChange={setFilterText}
+            onToggleTag={handleToggleTag}
+            onToggleNameTerm={handleToggleNameTerm}
+            onClear={handleClearFilter}
           />
         </div>
       )}
@@ -180,7 +203,7 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
         )}
 
         {!loading && !isError && artifacts.length > 0 && filteredArtifacts.length === 0 && (
-          <div className="p-3 text-xs text-text-muted italic">No artifacts match the selected tags.</div>
+          <div className="p-3 text-xs text-text-muted italic">No artifacts match the current filter.</div>
         )}
 
         {filteredArtifacts.map((artifact) => (
