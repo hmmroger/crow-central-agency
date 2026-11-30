@@ -6,8 +6,9 @@ interface ComboboxDropdownProps {
   floatingRef: ComboboxFloatingBindings["floatingRef"];
   floatingStyles: ComboboxFloatingBindings["floatingStyles"];
   floatingProps: ComboboxFloatingBindings["floatingProps"];
-  isEmpty: boolean;
-  emptyMessage: string;
+  /** Omit both empty-state props when the consumer hides the dropdown instead of showing it empty */
+  isEmpty?: boolean;
+  emptyMessage?: string;
   children: ReactNode;
 }
 
@@ -19,7 +20,7 @@ export function ComboboxDropdown({
   floatingRef,
   floatingStyles,
   floatingProps,
-  isEmpty,
+  isEmpty = false,
   emptyMessage,
   children,
 }: ComboboxDropdownProps) {
@@ -31,7 +32,11 @@ export function ComboboxDropdown({
         {...floatingProps}
         className="overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-elevated"
       >
-        {isEmpty ? <div className="px-2 py-1.5 text-2xs text-text-muted">{emptyMessage}</div> : children}
+        {isEmpty && emptyMessage ? (
+          <div className="px-2 py-1.5 text-2xs text-text-muted">{emptyMessage}</div>
+        ) : (
+          children
+        )}
       </div>
     </FloatingPortal>
   );
