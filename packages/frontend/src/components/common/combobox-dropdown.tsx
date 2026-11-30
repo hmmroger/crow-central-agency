@@ -2,15 +2,18 @@ import type { ReactNode } from "react";
 import { FloatingPortal } from "@floating-ui/react";
 import type { ComboboxFloatingBindings } from "./use-combobox-dropdown.js";
 
-interface ComboboxDropdownProps {
+interface ComboboxDropdownBaseProps {
   floatingRef: ComboboxFloatingBindings["floatingRef"];
   floatingStyles: ComboboxFloatingBindings["floatingStyles"];
   floatingProps: ComboboxFloatingBindings["floatingProps"];
-  /** Omit both empty-state props when the consumer hides the dropdown instead of showing it empty */
-  isEmpty?: boolean;
-  emptyMessage?: string;
   children: ReactNode;
 }
+
+/** Both or neither: omit them when the consumer hides the dropdown instead of showing it empty */
+type ComboboxDropdownEmptyState =
+  { isEmpty: boolean; emptyMessage: string } | { isEmpty?: never; emptyMessage?: never };
+
+type ComboboxDropdownProps = ComboboxDropdownBaseProps & ComboboxDropdownEmptyState;
 
 /**
  * Portaled, positioned shell for a combobox option list. Keep `children` non-focusable — the open
@@ -20,7 +23,7 @@ export function ComboboxDropdown({
   floatingRef,
   floatingStyles,
   floatingProps,
-  isEmpty = false,
+  isEmpty,
   emptyMessage,
   children,
 }: ComboboxDropdownProps) {
@@ -32,11 +35,7 @@ export function ComboboxDropdown({
         {...floatingProps}
         className="overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-elevated"
       >
-        {isEmpty && emptyMessage ? (
-          <div className="px-2 py-1.5 text-2xs text-text-muted">{emptyMessage}</div>
-        ) : (
-          children
-        )}
+        {isEmpty ? <div className="px-2 py-1.5 text-2xs text-text-muted">{emptyMessage}</div> : children}
       </div>
     </FloatingPortal>
   );
