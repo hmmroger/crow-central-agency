@@ -29,7 +29,8 @@ interface TagOption {
 
 /**
  * Type-ahead combobox for selecting tags. Typing narrows the autosuggest list and
- * the chevron browses every available tag; Enter/Tab toggles the highlighted option.
+ * the chevron browses every available tag; Enter/Tab toggles the highlighted option and clears the
+ * typed text.
  * Selected tags stay in the list with a selected marker and also render as removable
  * chips below the input.
  * With `allowCreate`, a typed value that is not an existing tag can be added as a new tag.
@@ -65,6 +66,7 @@ export function TagCombobox({
       }
 
       onToggle(option.tag);
+      setInputValue("");
       inputRef.current?.focus();
     },
     [options, onToggle]
@@ -87,7 +89,6 @@ export function TagCombobox({
   } = useComboboxDropdown({
     optionCount: options.length,
     onCommitOption: selectOption,
-    keepActiveIndexOnCommit: true,
   });
 
   const handleInputChange = useCallback(
