@@ -277,7 +277,7 @@ export function useGraphInstance(
 
     const handleDoubleClickStage = () => {
       setTooltip(undefined);
-      sigma.getCamera().animatedReset({ duration: CAMERA_ANIMATION_DURATION });
+      frameNodes(sigma, visibleNodeIdsRef.current);
     };
 
     const isVisible = (node: string) => !visibleNodeIdsRef.current || visibleNodeIdsRef.current.has(node);

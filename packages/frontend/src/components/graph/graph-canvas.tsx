@@ -136,7 +136,9 @@ export function GraphCanvas({ className, showControls, showLegend, hideFragments
     <div className={className}>
       <div ref={containerRef} className="h-full w-full" />
       {tooltip && <GraphTooltip tooltip={tooltip} />}
-      {showControls && <GraphControls sigmaRef={sigmaRef} onResetPositions={handleResetPositions} />}
+      {showControls && (
+        <GraphControls sigmaRef={sigmaRef} onFit={frameVisibleNodes} onResetPositions={handleResetPositions} />
+      )}
       {showLegend && <GraphLegend />}
     </div>
   );

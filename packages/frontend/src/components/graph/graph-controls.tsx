@@ -6,6 +6,7 @@ import type { GraphNodeAttributes, GraphEdgeAttributes } from "./graph-view.type
 
 interface GraphControlsProps {
   sigmaRef: RefObject<Sigma<GraphNodeAttributes, GraphEdgeAttributes> | null>;
+  onFit: () => void;
   /** When provided, renders a control that clears saved positions and re-runs layout */
   onResetPositions?: () => void;
 }
@@ -13,7 +14,7 @@ interface GraphControlsProps {
 /**
  * Floating zoom and fit controls for the graph canvas.
  */
-export function GraphControls({ sigmaRef, onResetPositions }: GraphControlsProps) {
+export function GraphControls({ sigmaRef, onFit, onResetPositions }: GraphControlsProps) {
   const handleZoomIn = useCallback(() => {
     sigmaRef.current?.getCamera().animatedZoom({ duration: 200 });
   }, [sigmaRef]);
@@ -22,15 +23,11 @@ export function GraphControls({ sigmaRef, onResetPositions }: GraphControlsProps
     sigmaRef.current?.getCamera().animatedUnzoom({ duration: 200 });
   }, [sigmaRef]);
 
-  const handleFit = useCallback(() => {
-    sigmaRef.current?.getCamera().animatedReset({ duration: 300 });
-  }, [sigmaRef]);
-
   return (
     <div className="absolute bottom-4 right-4 flex flex-col gap-1 bg-surface-elevated/75 border border-border-subtle rounded-lg backdrop-blur-md p-1">
       <ControlButton icon={ZoomIn} label="Zoom in" onClick={handleZoomIn} />
       <ControlButton icon={ZoomOut} label="Zoom out" onClick={handleZoomOut} />
-      <ControlButton icon={Maximize2} label="Fit to screen" onClick={handleFit} />
+      <ControlButton icon={Maximize2} label="Fit to screen" onClick={onFit} />
       {onResetPositions && <ControlButton icon={RotateCcw} label="Reset layout" onClick={onResetPositions} />}
     </div>
   );
