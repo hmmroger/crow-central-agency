@@ -29,6 +29,12 @@ const LAYOUT_SETTINGS = {
 
 const INITIAL_LAYOUT_ITERATIONS = 150;
 
+const CAMERA_ANIMATION_DURATION = 300;
+/** Margin around a focused neighbourhood, as a multiple of its framed extent */
+const FOCUS_FRAME_PADDING = 1.3;
+/** Keeps a lone or tightly packed neighbourhood from zooming in past readability */
+const FOCUS_MIN_CAMERA_RATIO = 0.15;
+
 // ---------------------------------------------------------------------------
 // Custom hover renderer
 // ---------------------------------------------------------------------------
@@ -61,13 +67,59 @@ interface GraphInstanceResult {
   graphRef: RefObject<Graph<GraphNodeAttributes, GraphEdgeAttributes>>;
   sigmaRef: RefObject<Sigma<GraphNodeAttributes, GraphEdgeAttributes> | null>;
   tooltip: GraphTooltipState | undefined;
-  /** Clear anchors, re-run ForceAtlas2 over the live graph, and reset the camera */
+  /** Clear anchors, re-run ForceAtlas2 over the live graph, and reframe the camera */
   resetLayout: () => void;
+  /** Animate the camera to frame the visible nodes, or the whole graph when unfocused */
+  frameVisibleNodes: () => void;
 }
 
 /** Clear the transient FA2 `fixed` anchors left over from a layout pass */
 function clearAnchors(graph: Graph<GraphNodeAttributes, GraphEdgeAttributes>): void {
   graph.forEachNode((node) => graph.removeNodeAttribute(node, "fixed"));
+}
+
+function frameNodes(
+  sigma: Sigma<GraphNodeAttributes, GraphEdgeAttributes>,
+  nodeIds: ReadonlySet<string> | undefined
+): void {
+  const camera = sigma.getCamera();
+  if (!nodeIds) {
+    camera.animatedReset({ duration: CAMERA_ANIMATION_DURATION });
+    return;
+  }
+
+  // Display data holds framed (camera-space) coordinates only once sigma has processed the latest positions.
+  sigma.refresh();
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const nodeId of nodeIds) {
+    const displayData = sigma.getNodeDisplayData(nodeId);
+    if (!displayData) {
+      continue;
+    }
+
+    minX = Math.min(minX, displayData.x);
+    maxX = Math.max(maxX, displayData.x);
+    minY = Math.min(minY, displayData.y);
+    maxY = Math.max(maxY, displayData.y);
+  }
+
+  if (minX === Infinity) {
+    camera.animatedReset({ duration: CAMERA_ANIMATION_DURATION });
+    return;
+  }
+
+  const extent = Math.max(maxX - minX, maxY - minY);
+  camera.animate(
+    {
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+      ratio: Math.max(extent * FOCUS_FRAME_PADDING, FOCUS_MIN_CAMERA_RATIO),
+    },
+    { duration: CAMERA_ANIMATION_DURATION }
+  );
 }
 
 /**
@@ -84,7 +136,8 @@ export function useGraphInstance(
   containerRef: RefObject<HTMLDivElement | null>,
   graphData: GraphData | undefined,
   onPersistPosition?: (position: GraphNodePosition) => void,
-  onFragmentClick?: (fragmentId: string) => void
+  onFragmentClick?: (fragmentId: string) => void,
+  visibleNodeIds?: ReadonlySet<string>
 ): GraphInstanceResult {
   const graphRef = useRef<Graph<GraphNodeAttributes, GraphEdgeAttributes>>(
     new Graph<GraphNodeAttributes, GraphEdgeAttributes>()
@@ -116,6 +169,12 @@ export function useGraphInstance(
       setReady(true);
     }
   }, [graphData, ready]);
+
+  const visibleNodeIdsRef = useRef(visibleNodeIds);
+  useEffect(() => {
+    visibleNodeIdsRef.current = visibleNodeIds;
+    sigmaRef.current?.refresh();
+  }, [visibleNodeIds]);
 
   // Create sigma, run layout, register events — all in one lifecycle
   useEffect(() => {
@@ -160,7 +219,7 @@ export function useGraphInstance(
     }
 
     clearAnchors(graph);
-    sigma.getCamera().animatedReset({ duration: 300 });
+    frameNodes(sigma, visibleNodeIdsRef.current);
 
     // --- Events ---
     const goToAgentConsole = useAppStore.getState().goToAgentConsole;
@@ -217,10 +276,15 @@ export function useGraphInstance(
 
     const handleDoubleClickStage = () => {
       setTooltip(undefined);
-      sigma.getCamera().animatedReset({ duration: 300 });
+      sigma.getCamera().animatedReset({ duration: CAMERA_ANIMATION_DURATION });
     };
 
     sigma.setSetting("nodeReducer", (node, data) => {
+      const visibleIds = visibleNodeIdsRef.current;
+      if (visibleIds && !visibleIds.has(node)) {
+        return { ...data, hidden: true };
+      }
+
       const isFragment = graph.getNodeAttribute(node, "entityType") === ENTITY_TYPE.FRAGMENT;
       const isHovered = node === hoveredNode;
 
@@ -352,11 +416,18 @@ export function useGraphInstance(
     const graph = graphRef.current;
     clearAnchors(graph);
     forceAtlas2.assign(graph, { iterations: INITIAL_LAYOUT_ITERATIONS, settings: LAYOUT_SETTINGS });
-    sigma.getCamera().animatedReset({ duration: 300 });
     sigma.refresh();
+    frameNodes(sigma, visibleNodeIdsRef.current);
   }, []);
 
-  return { graphRef, sigmaRef, tooltip, resetLayout };
+  const frameVisibleNodes = useCallback(() => {
+    const sigma = sigmaRef.current;
+    if (sigma) {
+      frameNodes(sigma, visibleNodeIdsRef.current);
+    }
+  }, []);
+
+  return { graphRef, sigmaRef, tooltip, resetLayout, frameVisibleNodes };
 }
 
 // ---------------------------------------------------------------------------
