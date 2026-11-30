@@ -2,14 +2,18 @@ import type { ReactNode } from "react";
 import { FloatingPortal } from "@floating-ui/react";
 import type { ComboboxFloatingBindings } from "./use-combobox-dropdown.js";
 
-interface ComboboxDropdownProps {
+interface ComboboxDropdownBaseProps {
   floatingRef: ComboboxFloatingBindings["floatingRef"];
   floatingStyles: ComboboxFloatingBindings["floatingStyles"];
   floatingProps: ComboboxFloatingBindings["floatingProps"];
-  isEmpty: boolean;
-  emptyMessage: string;
   children: ReactNode;
 }
+
+/** Both or neither: omit them when the consumer hides the dropdown instead of showing it empty */
+type ComboboxDropdownEmptyState =
+  { isEmpty: boolean; emptyMessage: string } | { isEmpty?: never; emptyMessage?: never };
+
+type ComboboxDropdownProps = ComboboxDropdownBaseProps & ComboboxDropdownEmptyState;
 
 /**
  * Portaled, positioned shell for a combobox option list. Keep `children` non-focusable — the open

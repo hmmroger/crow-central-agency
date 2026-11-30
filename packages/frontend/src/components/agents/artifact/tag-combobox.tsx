@@ -5,6 +5,7 @@ import { cn } from "../../../utils/cn.js";
 import { ComboboxDropdown } from "../../common/combobox-dropdown.js";
 import { ComboboxOption } from "../../common/combobox-option.js";
 import { useComboboxDropdown } from "../../common/use-combobox-dropdown.js";
+import { ChipRow } from "../../common/chip-row.js";
 import { TagChip } from "./tag-chip.js";
 
 interface TagComboboxProps {
@@ -28,7 +29,8 @@ interface TagOption {
 
 /**
  * Type-ahead combobox for selecting tags. Typing narrows the autosuggest list and
- * the chevron browses every available tag; Enter/Tab toggles the highlighted option.
+ * the chevron browses every available tag; Enter/Tab toggles the highlighted option and clears the
+ * typed text.
  * Selected tags stay in the list with a selected marker and also render as removable
  * chips below the input.
  * With `allowCreate`, a typed value that is not an existing tag can be added as a new tag.
@@ -64,6 +66,7 @@ export function TagCombobox({
       }
 
       onToggle(option.tag);
+      setInputValue("");
       inputRef.current?.focus();
     },
     [options, onToggle]
@@ -86,7 +89,6 @@ export function TagCombobox({
   } = useComboboxDropdown({
     optionCount: options.length,
     onCommitOption: selectOption,
-    keepActiveIndexOnCommit: true,
   });
 
   const handleInputChange = useCallback(
@@ -173,22 +175,12 @@ export function TagCombobox({
         </ComboboxDropdown>
       )}
 
-      {selectedTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
-          {selectedTags.map((tag) => (
-            <TagChip key={tag} label={tag} onRemove={onToggle} />
-          ))}
-          {onClear && selectedTags.length > 1 && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="ml-0.5 text-2xs text-text-muted hover:text-text-neutral transition-colors"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      )}
+      <ChipRow
+        chips={selectedTags.map((tag) => (
+          <TagChip key={tag} label={tag} onRemove={onToggle} />
+        ))}
+        onClear={onClear}
+      />
     </div>
   );
 }

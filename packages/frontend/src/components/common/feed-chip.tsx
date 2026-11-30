@@ -37,7 +37,7 @@ export function FeedChip({ feedId, title, isNotify, onToggleNotify, onRemove }: 
   return (
     <Chip
       label={title}
-      leadingControl={notifyControl}
+      leading={notifyControl}
       onRemove={handleRemove}
       removeAriaLabel={`Remove feed ${title}`}
       className="text-text-neutral"
