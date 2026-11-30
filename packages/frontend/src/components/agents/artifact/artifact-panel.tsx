@@ -182,6 +182,7 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
             selectedTags={activeTags}
             nameTerms={nameTerms}
             filterText={filterText}
+            filterTerm={filterTerm}
             onFilterTextChange={setFilterText}
             onToggleTag={handleToggleTag}
             onToggleNameTerm={handleToggleNameTerm}
