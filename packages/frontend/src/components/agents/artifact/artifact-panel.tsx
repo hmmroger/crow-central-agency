@@ -119,6 +119,7 @@ export function ArtifactPanel({ artifacts, loading, isError, onRefresh, onAdd, l
   if (selectedArtifact) {
     return (
       <ArtifactViewer
+        key={selectedKey}
         artifact={selectedArtifact}
         availableTags={allTags}
         onUpdated={onRefresh}

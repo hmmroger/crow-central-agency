@@ -1,4 +1,4 @@
-import type { FindItem, FindMatch, FindQuery, FindRange } from "./find.types.js";
+import type { FindDrawWindow, FindItem, FindMatch, FindQuery, FindRange } from "./find.types.js";
 
 const REGEX_SPECIAL_PATTERN = /[.*+?^${}()|[\]\\]/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
@@ -28,6 +28,21 @@ export function matchFindItems(items: FindItem[], query: FindQuery): FindMatch[]
   return items.flatMap((item) =>
     matchFindText(item.text, query).map(({ start, end }) => ({ itemId: item.id, start, end }))
   );
+}
+
+/** At most `size` matches centred on the current one, with the current one's index within them */
+export function sliceDrawWindow(matches: FindMatch[], size: number, currentIndex?: number): FindDrawWindow {
+  if (matches.length <= size) {
+    return { matches, currentIndex };
+  }
+
+  const centre = currentIndex ?? 0;
+  const start = Math.min(Math.max(centre - Math.floor(size / 2), 0), matches.length - size);
+
+  return {
+    matches: matches.slice(start, start + size),
+    currentIndex: currentIndex === undefined ? undefined : currentIndex - start,
+  };
 }
 
 /** The current match after a recount: the first at or after the previous one, else the first */

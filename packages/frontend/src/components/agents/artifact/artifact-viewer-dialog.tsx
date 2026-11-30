@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import type { ChangeEvent, Ref } from "react";
 import { Pencil } from "lucide-react";
 import { ARTIFACT_CONTENT_TYPE, toArtifactDocumentRef } from "@crow-central-agency/shared";
@@ -7,6 +7,9 @@ import { ArtifactContentRenderer } from "./artifact-content-renderer.js";
 import { ArtifactTagList } from "./artifact-tag-list.js";
 import { canUserEditArtifactContent } from "./artifact-permissions.js";
 import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
+import { FindBar } from "../../common/find/find-bar.js";
+import { useFind } from "../../common/find/use-find.js";
+import { FIND_SHORTCUT_SCOPE, type FindShortcutScope } from "../../common/find/find.types.js";
 import { useUpdateArtifactContent } from "../../../hooks/queries/use-artifact-mutations.js";
 import type { ModalDialogHandle } from "../../../providers/modal-dialog-provider.types.js";
 import { useConfirmDiscard } from "../../../hooks/dialogs/use-confirm-discard.js";
@@ -22,6 +25,8 @@ const ARTIFACT_CONFLICT_ERROR_CODE = "conflict";
 
 interface ArtifactViewerDialogProps {
   artifact: ArtifactMetadata;
+  /** The id this dialog was shown with */
+  dialogId: string;
   /** Injected by ModalDialogRenderer */
   onClose: () => void;
   /** Injected by ModalDialogRenderer for the dismiss guard */
@@ -33,7 +38,7 @@ interface ArtifactViewerDialogProps {
  * USER/SYSTEM-authored text artifacts. Exposes a ModalDialogHandle so the renderer blocks dismiss while edits
  * are unsaved. Designed to be used with `showDialog()` from the modal dialog provider.
  */
-export function ArtifactViewerDialog({ artifact, onClose, ref }: ArtifactViewerDialogProps) {
+export function ArtifactViewerDialog({ artifact, dialogId, onClose, ref }: ArtifactViewerDialogProps) {
   const { entityType, entityId, filename, tags } = artifact;
   const { data, refetch } = useArtifactContentQuery(entityType, entityId, filename);
   const recordDocumentVisit = useAppStore((state) => state.recordDocumentVisit);
@@ -56,6 +61,8 @@ export function ArtifactViewerDialog({ artifact, onClose, ref }: ArtifactViewerD
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState("");
   const isDirty = isEditing && editedContent !== (textContent ?? "");
+  const shortcutScope = useMemo<FindShortcutScope>(() => ({ type: FIND_SHORTCUT_SCOPE.DIALOG, dialogId }), [dialogId]);
+  const find = useFind({ isEnabled: !isEditing && textContent !== undefined, shortcutScope });
 
   const updateContent = useUpdateArtifactContent();
   const { mutateAsync: updateContentAsync, isPending: isSaving, isError, error, reset } = updateContent;
@@ -120,6 +127,8 @@ export function ArtifactViewerDialog({ artifact, onClose, ref }: ArtifactViewerD
         <ArtifactTagList tags={tags} maxVisible={VISIBLE_TAG_LIMIT} className="px-3 pt-3" />
       )}
 
+      {find.isOpen && <FindBar {...find.bar} />}
+
       {/* Content area with inset background */}
       {isEditing ? (
         <textarea
@@ -131,7 +140,13 @@ export function ArtifactViewerDialog({ artifact, onClose, ref }: ArtifactViewerD
         />
       ) : (
         <div className="flex-1 overflow-y-auto m-3 p-3 rounded-md bg-surface-inset border border-border-subtle">
-          <ArtifactContentRenderer entityType={entityType} entityId={entityId} filename={filename} />
+          <ArtifactContentRenderer
+            entityType={entityType}
+            entityId={entityId}
+            filename={filename}
+            findRef={find.surfaceRef}
+            onFindResult={find.onResult}
+          />
         </div>
       )}
 

@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, type Ref } from "react";
 import type { EntityType } from "@crow-central-agency/shared";
 import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
-import type { ArtifactContent } from "../../../hooks/queries/use-artifact-content-query.js";
-import { MarkdownRenderer } from "../../common/markdown/markdown-renderer.js";
+import type { BinaryArtifactContent } from "../../../hooks/queries/use-artifact-content-query.js";
 import { ImageViewer } from "../../common/image-viewer.js";
 import { AudioPlayer } from "../../common/audio-player.js";
+import { PlainTextFindView } from "../../common/find/plain-text-find-view.js";
+import { MarkdownArtifactView } from "./markdown-artifact-view.js";
+import type { FindResult, FindSurfaceHandle } from "../../common/find/find.types.js";
 
 const MARKDOWN_RENDERED_EXTENSIONS = new Set([".md", ".docx"]);
 
@@ -12,18 +14,26 @@ interface ArtifactContentRendererProps {
   entityType: EntityType;
   entityId: string;
   filename: string;
+  findRef: Ref<FindSurfaceHandle>;
+  onFindResult: (result?: FindResult) => void;
 }
 
-interface ArtifactContentViewProps {
-  data: ArtifactContent;
+interface BinaryArtifactViewProps {
+  data: BinaryArtifactContent;
   filename: string;
 }
 
 /**
  * Fetch and render artifact content. Handles text/markdown/image/binary,
- * loading/error states, and blob URL cleanup on unmount.
+ * loading/error states, and blob URL cleanup on unmount. Text, rendered or raw, is the find surface.
  */
-export function ArtifactContentRenderer({ entityType, entityId, filename }: ArtifactContentRendererProps) {
+export function ArtifactContentRenderer({
+  entityType,
+  entityId,
+  filename,
+  findRef,
+  onFindResult,
+}: ArtifactContentRendererProps) {
   const { data, isLoading: loading, isError } = useArtifactContentQuery(entityType, entityId, filename);
 
   useEffect(() => {
@@ -46,18 +56,28 @@ export function ArtifactContentRenderer({ entityType, entityId, filename }: Arti
     return <span className="text-sm text-text-muted">No content</span>;
   }
 
-  return <ArtifactContentView data={data} filename={filename} />;
-}
-
-function ArtifactContentView({ data, filename }: ArtifactContentViewProps) {
-  if (data.type === "text") {
-    if (isMarkdownRendered(filename)) {
-      return <MarkdownRenderer content={data.content} />;
-    }
-
-    return <pre className="text-xs font-mono text-text-neutral whitespace-pre-wrap">{data.content}</pre>;
+  if (data.type === "binary") {
+    return <BinaryArtifactView data={data} filename={filename} />;
   }
 
+  if (isMarkdownRendered(filename)) {
+    return (
+      <MarkdownArtifactView filename={filename} content={data.content} findRef={findRef} onFindResult={onFindResult} />
+    );
+  }
+
+  return (
+    <PlainTextFindView
+      itemId={filename}
+      text={data.content}
+      findRef={findRef}
+      onFindResult={onFindResult}
+      className="text-xs font-mono text-text-neutral whitespace-pre-wrap"
+    />
+  );
+}
+
+function BinaryArtifactView({ data, filename }: BinaryArtifactViewProps) {
   if (data.mimeType.startsWith("image/")) {
     return <ImageViewer src={data.blobUrl} alt={filename} filename={filename} />;
   }

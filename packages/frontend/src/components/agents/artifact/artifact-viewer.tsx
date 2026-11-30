@@ -1,5 +1,10 @@
+import { useEffect, useMemo, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { ArtifactMetadata } from "@crow-central-agency/shared";
+import { useArtifactContentQuery } from "../../../hooks/queries/use-artifact-content-query.js";
+import { FindBar } from "../../common/find/find-bar.js";
+import { useFind } from "../../common/find/use-find.js";
+import { FIND_SHORTCUT_SCOPE, type FindShortcutScope } from "../../common/find/find.types.js";
 import { ArtifactContentRenderer } from "./artifact-content-renderer.js";
 import { ArtifactTagEditor } from "./artifact-tag-editor.js";
 
@@ -14,12 +19,29 @@ interface ArtifactViewerProps {
  * View artifact file content in a slide-over panel.
  * Renders text, markdown, images, or a not-supported message based on content type.
  * The header shows an editable tag control for every artifact, regardless of author.
+ * Remounted per artifact by the caller, so find never outlives the artifact it searched.
  */
 export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: ArtifactViewerProps) {
   const { entityType, entityId, filename } = artifact;
+  const { data } = useArtifactContentQuery(entityType, entityId, filename);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shortcutScope = useMemo<FindShortcutScope>(
+    () => ({ type: FIND_SHORTCUT_SCOPE.REGION, regionRef: panelRef }),
+    []
+  );
+  const find = useFind({ isEnabled: data?.type === "text", shortcutScope });
+
+  // The list row that opened the viewer is gone, so focus would otherwise fall outside the panel.
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
-    <div className="flex flex-col h-full border-l border-border-subtle bg-surface">
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      className="flex flex-col h-full border-l border-border-subtle bg-surface outline-none"
+    >
       {/* Header */}
       <div className="flex items-start gap-2 px-3 py-2 border-b border-border-subtle">
         <button
@@ -37,9 +59,17 @@ export function ArtifactViewer({ artifact, availableTags, onUpdated, onClose }: 
         </div>
       </div>
 
+      {find.isOpen && <FindBar {...find.bar} />}
+
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-3">
-        <ArtifactContentRenderer entityType={entityType} entityId={entityId} filename={filename} />
+        <ArtifactContentRenderer
+          entityType={entityType}
+          entityId={entityId}
+          filename={filename}
+          findRef={find.surfaceRef}
+          onFindResult={find.onResult}
+        />
       </div>
     </div>
   );

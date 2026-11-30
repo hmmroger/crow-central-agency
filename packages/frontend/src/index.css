@@ -939,7 +939,7 @@
   }
 }
 
-/* Tags, note images and find marks, styled alike in the editor and rendered markdown. Unlayered, like the editor block. */
+/* Tags and note images, styled alike in the editor and rendered markdown. Unlayered, like the editor block. */
 :is(.cm-editor.md-live-editor, .markdown-content) {
   & :is(.cm-md-tag, .md-tag) {
     padding: 0 0.25em;
@@ -970,16 +970,17 @@
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-sm);
   }
+}
 
-  & mark.find-match {
-    background: var(--color-find-match);
-    color: inherit;
-    border-radius: var(--radius-sm);
-  }
+/* Find marks, wherever a surface draws them. Unlayered, like the editor block. */
+mark.find-match {
+  background: var(--color-find-match);
+  color: inherit;
+  border-radius: var(--radius-sm);
+}
 
-  & mark.find-current {
-    background: var(--color-find-current);
-    color: var(--color-text-primary);
-    border-radius: var(--radius-sm);
-  }
+mark.find-current {
+  background: var(--color-find-current);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-sm);
 }

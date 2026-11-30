@@ -1,21 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { CaseSensitive, ChevronDown, ChevronUp, X } from "lucide-react";
 import { hasCommandModifier } from "../../../utils/platform-utils.js";
 import { ACTION_BUTTON_VARIANT, ActionButton } from "../action-button.js";
-import type { FindResult } from "./find.types.js";
-
-interface FindBarProps {
-  inputRef: RefObject<HTMLTextAreaElement | null>;
-  query: string;
-  isCaseSensitive: boolean;
-  /** Undefined until the surface reports for the current query */
-  result?: FindResult;
-  onQueryChange: (query: string) => void;
-  onCaseSensitiveToggle: () => void;
-  onNext: () => void;
-  onPrevious: () => void;
-  onClose: () => void;
-}
+import type { FindBarProps } from "./find.types.js";
 
 const QUERY_LABEL = "Find";
 const NO_RESULTS_LABEL = "No results";
@@ -57,6 +44,7 @@ export function FindBar({
 
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
         return;
       }
