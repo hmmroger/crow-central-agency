@@ -5,6 +5,7 @@ import { cn } from "../../../utils/cn.js";
 import { ComboboxDropdown } from "../../common/combobox-dropdown.js";
 import { ComboboxOption } from "../../common/combobox-option.js";
 import { useComboboxDropdown } from "../../common/use-combobox-dropdown.js";
+import { ChipRow } from "../../common/chip-row.js";
 import { TagChip } from "./tag-chip.js";
 
 interface TagComboboxProps {
@@ -173,22 +174,12 @@ export function TagCombobox({
         </ComboboxDropdown>
       )}
 
-      {selectedTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
-          {selectedTags.map((tag) => (
-            <TagChip key={tag} label={tag} onRemove={onToggle} />
-          ))}
-          {onClear && selectedTags.length > 1 && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="ml-0.5 text-2xs text-text-muted hover:text-text-neutral transition-colors"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      )}
+      <ChipRow
+        chips={selectedTags.map((tag) => (
+          <TagChip key={tag} label={tag} onRemove={onToggle} />
+        ))}
+        onClear={onClear}
+      />
     </div>
   );
 }
