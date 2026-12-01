@@ -33,8 +33,9 @@ function excludeFragments(graphData: GraphData): GraphData {
   };
 }
 
-/** Nodes reachable from the agent over edges in either direction, never walking into other agents */
+/** Nodes reachable from the agent over drawn edges in either direction, never walking into other agents */
 function collectAgentFocus(graphData: GraphData, agentId: string): Set<string> {
+  const mapNodeIds = new Set(graphData.nodes.map((node) => node.id));
   const otherAgentIds = new Set(
     graphData.nodes
       .filter((node) => node.entityType === ENTITY_TYPE.AGENT && node.id !== agentId)
@@ -51,6 +52,10 @@ function collectAgentFocus(graphData: GraphData, agentId: string): Set<string> {
   };
 
   for (const edge of graphData.edges) {
+    if (!mapNodeIds.has(edge.source) || !mapNodeIds.has(edge.target)) {
+      continue;
+    }
+
     linkNodes(edge.source, edge.target);
     linkNodes(edge.target, edge.source);
   }
