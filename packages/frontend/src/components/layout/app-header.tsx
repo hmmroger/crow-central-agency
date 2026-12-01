@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type MouseEvent } from "react";
-import { ChevronDown, FileSearch, Search } from "lucide-react";
+import { ChevronRight, FileSearch, Search } from "lucide-react";
 import { CrowIcon } from "../common/icons/crow.js";
 import { useHeader } from "../../hooks/use-header.js";
 import { useOpenAgentPalette } from "../../hooks/dialogs/use-open-agent-palette.js";
@@ -163,10 +163,10 @@ export function AppHeader() {
             aria-expanded={isDropdownOpen}
             aria-label="Open header menu"
           >
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-180")} />
+            <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-90")} />
           </button>
         )}
-        {breadcrumbs.length > 0 && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} />}
+        {breadcrumbs.length > 0 && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} hideLeadingSeparator={!!dropdown} />}
       </div>
 
       {renderedActions}
