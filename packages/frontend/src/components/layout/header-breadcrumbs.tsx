@@ -38,7 +38,11 @@ export function HeaderBreadcrumbs({ breadcrumbs, hideLeadingSeparator }: HeaderB
                   {crumb.label}
                 </button>
               ) : (
-                <span title={crumb.label} className="truncate text-sm text-text-muted">
+                <span
+                  title={crumb.label}
+                  aria-current={isLast ? "page" : undefined}
+                  className={cn("truncate text-sm", isLast ? "text-text-base" : "text-text-muted")}
+                >
                   {crumb.label}
                 </span>
               )}
