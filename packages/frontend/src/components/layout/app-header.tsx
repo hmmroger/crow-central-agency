@@ -150,13 +150,7 @@ export function AppHeader() {
 
       {/* Title + optional dropdown - set by views via HeaderPortal */}
       <div className="flex-1 min-w-0 flex items-center gap-1.5">
-        {title && (
-          <HeaderTrailItem
-            label={title}
-            isCurrent={!hasBreadcrumbs}
-            onClick={hasBreadcrumbs ? onTitleClick : undefined}
-          />
-        )}
+        {title && <HeaderTrailItem label={title} isCurrent={!hasBreadcrumbs} onClick={onTitleClick} />}
         {dropdown && (
           <button
             type="button"
