@@ -43,18 +43,25 @@ export function NotesView() {
   const breadcrumbs = useMemo<HeaderBreadcrumb[]>(() => {
     // Folders aren't rows in the Tags tree, so a live folder crumb opens it in the Notes tab.
     const selectFolder = isTrashTab ? selectTrashNote : goToNote;
-    const folderCrumbs = (openNoteId ? getAncestorIds(openNoteId) : []).map((folderId) => ({
-      id: folderId,
-      label: getNote(folderId)?.name ?? folderId,
-      onClick: () => selectFolder(folderId),
-    }));
+    const pathCrumbs: HeaderBreadcrumb[] = [];
+    if (openNoteId) {
+      for (const folderId of getAncestorIds(openNoteId)) {
+        pathCrumbs.push({
+          id: folderId,
+          label: getNote(folderId)?.name ?? folderId,
+          onClick: () => selectFolder(folderId),
+        });
+      }
+
+      pathCrumbs.push({ id: openNoteId, label: getNote(openNoteId)?.name ?? openNoteId });
+    }
 
     if (!isTrashTab) {
-      return folderCrumbs;
+      return pathCrumbs;
     }
 
     const trashCrumb: HeaderBreadcrumb = { id: TRASH_CRUMB_ID, label: "Trash", onClick: () => selectTrashNote() };
-    return [trashCrumb].concat(folderCrumbs);
+    return [trashCrumb].concat(pathCrumbs);
   }, [openNoteId, isTrashTab, getAncestorIds, getNote, selectTrashNote, goToNote]);
 
   const handleTitleClick = useCallback(() => {
