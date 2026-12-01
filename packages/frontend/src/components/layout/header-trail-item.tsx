@@ -20,7 +20,7 @@ export function HeaderTrailItem({ label, isCurrent, onClick }: HeaderTrailItemPr
     <button
       type="button"
       title={label}
-      className="min-w-0 truncate rounded-sm text-sm text-text-muted hover:text-text-base transition-colors"
+      className="min-w-0 truncate rounded-sm text-sm text-text-muted underline-offset-2 hover:text-text-base hover:underline focus-visible:text-text-base focus-visible:underline transition-colors"
       onClick={onClick}
     >
       {label}
