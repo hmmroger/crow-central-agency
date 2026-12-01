@@ -32,7 +32,11 @@ export function HeaderBreadcrumbs({ breadcrumbs, hideLeadingSeparator }: HeaderB
                 <button
                   type="button"
                   title={crumb.label}
-                  className="min-w-0 truncate rounded-sm text-sm text-text-muted hover:text-text-base transition-colors"
+                  aria-current={isLast ? "page" : undefined}
+                  className={cn(
+                    "min-w-0 truncate rounded-sm text-sm hover:text-text-base transition-colors",
+                    isLast ? "text-text-base" : "text-text-muted"
+                  )}
                   onClick={crumb.onClick}
                 >
                   {crumb.label}

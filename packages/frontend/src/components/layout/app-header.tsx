@@ -160,7 +160,9 @@ export function AppHeader() {
               {title}
             </button>
           ) : (
-            <span className="text-sm font-medium text-text-base truncate">{title}</span>
+            <span className={cn("text-sm font-medium truncate", hasBreadcrumbs ? "text-text-muted" : "text-text-base")}>
+              {title}
+            </span>
           ))}
         {dropdown && (
           <button
