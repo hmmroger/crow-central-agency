@@ -13,6 +13,7 @@ import { cn } from "../../utils/cn.js";
 import { APP_NAV_ITEMS } from "./app-nav-items.js";
 import { ConnectionStatus } from "./connection-status.js";
 import { HeaderBreadcrumbs } from "./header-breadcrumbs.js";
+import { HeaderTrailItem } from "./header-trail-item.js";
 import { partition } from "es-toolkit";
 
 const LOGO_NAV_MENU_ID = "header-logo-nav";
@@ -149,21 +150,13 @@ export function AppHeader() {
 
       {/* Title + optional dropdown - set by views via HeaderPortal */}
       <div className="flex-1 min-w-0 flex items-center gap-1.5">
-        {title &&
-          (onTitleClick ? (
-            <button
-              type="button"
-              title={title}
-              className="min-w-0 truncate rounded-sm text-sm font-medium text-text-muted hover:text-text-base transition-colors"
-              onClick={onTitleClick}
-            >
-              {title}
-            </button>
-          ) : (
-            <span className={cn("text-sm font-medium truncate", hasBreadcrumbs ? "text-text-muted" : "text-text-base")}>
-              {title}
-            </span>
-          ))}
+        {title && (
+          <HeaderTrailItem
+            label={title}
+            isCurrent={!hasBreadcrumbs}
+            onClick={hasBreadcrumbs ? onTitleClick : undefined}
+          />
+        )}
         {dropdown && (
           <button
             type="button"

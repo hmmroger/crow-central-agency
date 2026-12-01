@@ -6,7 +6,7 @@ import type { HeaderAction, HeaderBreadcrumb, HeaderDropdownConfig } from "../..
 interface HeaderPortalProps {
   /** Page/view title displayed in the header */
   title: string;
-  /** Optional handler that makes the title clickable. Pass a stable reference. */
+  /** Optional handler that makes the title clickable while breadcrumbs follow it. Pass a stable reference. */
   onTitleClick?: () => void;
   /** Optional dropdown attached to the end of the title. Pass a memoized value to avoid churn. */
   dropdown?: HeaderDropdownConfig;

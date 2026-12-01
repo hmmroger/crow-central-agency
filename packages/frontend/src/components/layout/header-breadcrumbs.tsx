@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { HeaderBreadcrumb } from "../../providers/header-provider.types.js";
 import { cn } from "../../utils/cn.js";
+import { HeaderTrailItem } from "./header-trail-item.js";
 
 interface HeaderBreadcrumbsProps {
   breadcrumbs: HeaderBreadcrumb[];
@@ -28,28 +29,7 @@ export function HeaderBreadcrumbs({ breadcrumbs, hideLeadingSeparator }: HeaderB
               {!(hideLeadingSeparator && index === 0) && (
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
               )}
-              {crumb.onClick ? (
-                <button
-                  type="button"
-                  title={crumb.label}
-                  aria-current={isLast ? "page" : undefined}
-                  className={cn(
-                    "min-w-0 truncate rounded-sm text-sm hover:text-text-base transition-colors",
-                    isLast ? "text-text-base" : "text-text-muted"
-                  )}
-                  onClick={crumb.onClick}
-                >
-                  {crumb.label}
-                </button>
-              ) : (
-                <span
-                  title={crumb.label}
-                  aria-current={isLast ? "page" : undefined}
-                  className={cn("truncate text-sm", isLast ? "text-text-base" : "text-text-muted")}
-                >
-                  {crumb.label}
-                </span>
-              )}
+              <HeaderTrailItem label={crumb.label} isCurrent={isLast} onClick={crumb.onClick} />
             </li>
           );
         })}

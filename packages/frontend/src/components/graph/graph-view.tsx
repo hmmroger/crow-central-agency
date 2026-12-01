@@ -42,12 +42,7 @@ export function GraphView() {
 
   return (
     <div className="flex flex-col h-full">
-      <HeaderPortal
-        title={VIEW_TITLE}
-        onTitleClick={focusedAgent ? clearFocus : undefined}
-        dropdown={headerDropdown}
-        breadcrumbs={breadcrumbs}
-      />
+      <HeaderPortal title={VIEW_TITLE} onTitleClick={clearFocus} dropdown={headerDropdown} breadcrumbs={breadcrumbs} />
       <GraphCanvas className="relative flex-1" focusAgentId={focusedAgent?.id} showControls showLegend />
     </div>
   );
