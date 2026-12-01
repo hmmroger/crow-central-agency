@@ -26,6 +26,7 @@ const LOGO_NAV_MENU_ID = "header-logo-nav";
 export function AppHeader() {
   const { title, onTitleClick, dropdown, actions, breadcrumbs } = useHeader();
   const hasBreadcrumbs = breadcrumbs.length > 0;
+  const isDropdownSeparator = !!dropdown && hasBreadcrumbs;
   const { toggleMenu, isMenuOpen } = useContextMenu();
   const openAgentPalette = useOpenAgentPalette();
   const openDocumentPalette = useOpenDocumentPalette();
@@ -165,14 +166,14 @@ export function AppHeader() {
             aria-expanded={isDropdownOpen}
             aria-label="Open header menu"
           >
-            {hasBreadcrumbs ? (
+            {isDropdownSeparator ? (
               <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-90")} />
             ) : (
               <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-180")} />
             )}
           </button>
         )}
-        {hasBreadcrumbs && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} hideLeadingSeparator={!!dropdown} />}
+        {hasBreadcrumbs && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} hideLeadingSeparator={isDropdownSeparator} />}
       </div>
 
       {renderedActions}
