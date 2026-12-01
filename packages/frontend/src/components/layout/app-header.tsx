@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type MouseEvent } from "react";
-import { ChevronDown, FileSearch, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, FileSearch, Search } from "lucide-react";
 import { CrowIcon } from "../common/icons/crow.js";
 import { useHeader } from "../../hooks/use-header.js";
 import { useOpenAgentPalette } from "../../hooks/dialogs/use-open-agent-palette.js";
@@ -13,6 +13,7 @@ import { cn } from "../../utils/cn.js";
 import { APP_NAV_ITEMS } from "./app-nav-items.js";
 import { ConnectionStatus } from "./connection-status.js";
 import { HeaderBreadcrumbs } from "./header-breadcrumbs.js";
+import { HeaderTrailItem } from "./header-trail-item.js";
 import { partition } from "es-toolkit";
 
 const LOGO_NAV_MENU_ID = "header-logo-nav";
@@ -23,7 +24,9 @@ const LOGO_NAV_MENU_ID = "header-logo-nav";
  * When a view registers a header dropdown, a chevron button is rendered after the title.
  */
 export function AppHeader() {
-  const { title, dropdown, actions, breadcrumbs } = useHeader();
+  const { title, onTitleClick, dropdown, actions, breadcrumbs } = useHeader();
+  const hasBreadcrumbs = breadcrumbs.length > 0;
+  const isDropdownSeparator = !!dropdown && hasBreadcrumbs;
   const { toggleMenu, isMenuOpen } = useContextMenu();
   const openAgentPalette = useOpenAgentPalette();
   const openDocumentPalette = useOpenDocumentPalette();
@@ -148,7 +151,7 @@ export function AppHeader() {
 
       {/* Title + optional dropdown - set by views via HeaderPortal */}
       <div className="flex-1 min-w-0 flex items-center gap-1.5">
-        {title && <span className="text-sm font-medium text-text-base truncate">{title}</span>}
+        {title && <HeaderTrailItem label={title} isCurrent={!hasBreadcrumbs} onClick={onTitleClick} />}
         {dropdown && (
           <button
             type="button"
@@ -163,10 +166,14 @@ export function AppHeader() {
             aria-expanded={isDropdownOpen}
             aria-label="Open header menu"
           >
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-180")} />
+            {isDropdownSeparator ? (
+              <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-90")} />
+            ) : (
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isDropdownOpen && "rotate-180")} />
+            )}
           </button>
         )}
-        {breadcrumbs.length > 0 && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} />}
+        {hasBreadcrumbs && <HeaderBreadcrumbs breadcrumbs={breadcrumbs} hideLeadingSeparator={isDropdownSeparator} />}
       </div>
 
       {renderedActions}

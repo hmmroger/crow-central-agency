@@ -17,12 +17,17 @@ export const HeaderContext = createContext<HeaderContextValue | undefined>(undef
  */
 export function HeaderProvider({ children }: { children: ReactNode }) {
   const [title, setTitleState] = useState("");
+  const [onTitleClick, setOnTitleClickState] = useState<(() => void) | undefined>(undefined);
   const [dropdown, setDropdownState] = useState<HeaderDropdownConfig | undefined>(undefined);
   const [actions, setActionsState] = useState<HeaderAction[]>(EMPTY_HEADER_ACTIONS);
   const [breadcrumbs, setBreadcrumbsState] = useState<HeaderBreadcrumb[]>(EMPTY_HEADER_BREADCRUMBS);
 
   const setTitle = useCallback((newTitle: string) => {
     setTitleState((prev) => (prev === newTitle ? prev : newTitle));
+  }, []);
+
+  const setOnTitleClick = useCallback((newOnTitleClick: (() => void) | undefined) => {
+    setOnTitleClickState(() => newOnTitleClick);
   }, []);
 
   const setDropdown = useCallback((newDropdown: HeaderDropdownConfig | undefined) => {
@@ -38,8 +43,30 @@ export function HeaderProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<HeaderContextValue>(
-    () => ({ title, setTitle, dropdown, setDropdown, actions, setActions, breadcrumbs, setBreadcrumbs }),
-    [title, setTitle, dropdown, setDropdown, actions, setActions, breadcrumbs, setBreadcrumbs]
+    () => ({
+      title,
+      setTitle,
+      onTitleClick,
+      setOnTitleClick,
+      dropdown,
+      setDropdown,
+      actions,
+      setActions,
+      breadcrumbs,
+      setBreadcrumbs,
+    }),
+    [
+      title,
+      setTitle,
+      onTitleClick,
+      setOnTitleClick,
+      dropdown,
+      setDropdown,
+      actions,
+      setActions,
+      breadcrumbs,
+      setBreadcrumbs,
+    ]
   );
 
   return <HeaderContext.Provider value={value}>{children}</HeaderContext.Provider>;

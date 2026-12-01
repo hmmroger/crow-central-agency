@@ -1,16 +1,18 @@
 import { ChevronRight } from "lucide-react";
 import type { HeaderBreadcrumb } from "../../providers/header-provider.types.js";
 import { cn } from "../../utils/cn.js";
+import { HeaderTrailItem } from "./header-trail-item.js";
 
 interface HeaderBreadcrumbsProps {
   breadcrumbs: HeaderBreadcrumb[];
+  hideLeadingSeparator?: boolean;
 }
 
 /**
  * Crumbs after the header title. Earlier crumbs give up their width before the
  * last one does, and below md only the last one is shown.
  */
-export function HeaderBreadcrumbs({ breadcrumbs }: HeaderBreadcrumbsProps) {
+export function HeaderBreadcrumbs({ breadcrumbs, hideLeadingSeparator }: HeaderBreadcrumbsProps) {
   const lastIndex = breadcrumbs.length - 1;
 
   return (
@@ -24,21 +26,10 @@ export function HeaderBreadcrumbs({ breadcrumbs }: HeaderBreadcrumbsProps) {
               key={crumb.id}
               className={cn("min-w-0 items-center gap-1", isLast ? "flex" : "hidden md:flex shrink-10")}
             >
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
-              {crumb.onClick ? (
-                <button
-                  type="button"
-                  title={crumb.label}
-                  className="min-w-0 truncate rounded-sm text-sm text-text-muted hover:text-text-base transition-colors"
-                  onClick={crumb.onClick}
-                >
-                  {crumb.label}
-                </button>
-              ) : (
-                <span title={crumb.label} className="truncate text-sm text-text-muted">
-                  {crumb.label}
-                </span>
+              {!(hideLeadingSeparator && index === 0) && (
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
               )}
+              <HeaderTrailItem label={crumb.label} isCurrent={isLast} onClick={crumb.onClick} />
             </li>
           );
         })}

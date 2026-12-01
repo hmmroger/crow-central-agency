@@ -26,6 +26,7 @@ export interface GraphEdgeAttributes {
 
 /** State for the HTML hover tooltip, positioned within the graph container */
 export interface GraphTooltipState {
+  nodeId: string;
   x: number;
   y: number;
   label: string;
