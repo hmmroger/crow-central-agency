@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useRecordNoteVisit } from "../../hooks/use-record-note-visit.js";
 import { useResizablePanel } from "../../hooks/use-resizable-panel.js";
 import type { HeaderBreadcrumb } from "../../providers/header-provider.types.js";
@@ -16,7 +16,7 @@ import { NoteWorkspace } from "./note-workspace.js";
 
 const VIEW_TITLE = "Notes";
 /** Note ids are lowercased, so an uppercase id never collides with one */
-const TRASH_CRUMB: HeaderBreadcrumb = { id: "TRASH", label: "Trash" };
+const TRASH_CRUMB_ID = "TRASH";
 
 /** Notes layout and header; the open note is the active tab's selection. */
 export function NotesView() {
@@ -27,6 +27,8 @@ export function NotesView() {
   const openNoteId = useAppStore((state) => (isTrashTab ? state.selectedTrashNoteId : state.selectedNoteId));
   const goToNote = useAppStore((state) => state.goToNote);
   const selectTrashNote = useAppStore((state) => state.selectTrashNote);
+  const selectNote = useAppStore((state) => state.selectNote);
+  const setSidebarTab = useAppStore((state) => state.setNotesSidebarTab);
 
   useRecordNoteVisit(isTrashTab ? undefined : openNoteId);
 
@@ -47,12 +49,22 @@ export function NotesView() {
       onClick: () => selectFolder(folderId),
     }));
 
-    return isTrashTab ? [TRASH_CRUMB].concat(folderCrumbs) : folderCrumbs;
+    if (!isTrashTab) {
+      return folderCrumbs;
+    }
+
+    const trashCrumb: HeaderBreadcrumb = { id: TRASH_CRUMB_ID, label: "Trash", onClick: () => selectTrashNote() };
+    return [trashCrumb].concat(folderCrumbs);
   }, [openNoteId, isTrashTab, getAncestorIds, getNote, selectTrashNote, goToNote]);
+
+  const handleTitleClick = useCallback(() => {
+    setSidebarTab(NOTES_SIDEBAR_TAB.NOTES);
+    selectNote();
+  }, [setSidebarTab, selectNote]);
 
   return (
     <div className="flex h-full">
-      <HeaderPortal title={VIEW_TITLE} breadcrumbs={breadcrumbs} />
+      <HeaderPortal title={VIEW_TITLE} onTitleClick={handleTitleClick} breadcrumbs={breadcrumbs} />
       <aside
         style={{ width: sidebarWidth }}
         className="flex shrink-0 flex-col overflow-hidden border-r border-border-subtle p-2"
