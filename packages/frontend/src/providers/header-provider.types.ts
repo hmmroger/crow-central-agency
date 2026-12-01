@@ -39,6 +39,10 @@ export interface HeaderContextValue {
   title: string;
   /** Set the header title. Stable reference; no-ops when value is unchanged. */
   setTitle: (title: string) => void;
+  /** When set, the title renders as a button that invokes this handler. */
+  onTitleClick: (() => void) | undefined;
+  /** Set or clear the title click handler. Stable reference. */
+  setOnTitleClick: (onTitleClick: (() => void) | undefined) => void;
   /** Dropdown config currently attached to the title, if any. */
   dropdown: HeaderDropdownConfig | undefined;
   /** Set or clear the header dropdown. Stable reference. */
