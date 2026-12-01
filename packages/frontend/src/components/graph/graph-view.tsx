@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
-import { Bot, Network } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Bot } from "lucide-react";
 import { useAgentsContext } from "../../providers/agents-provider.js";
-import { ContextMenuTypes, type ContextMenuAction } from "../../providers/context-menu-provider.types.js";
+import { ContextMenuTypes, type ContextMenuItem } from "../../providers/context-menu-provider.types.js";
 import type { HeaderBreadcrumb, HeaderDropdownConfig } from "../../providers/header-provider.types.js";
 import { HeaderPortal } from "../layout/header-portal.js";
 import { GraphCanvas } from "./graph-canvas.js";
@@ -20,7 +20,7 @@ export function GraphView() {
   const focusedAgent = getAgent(focusedAgentId);
 
   const headerDropdown = useMemo<HeaderDropdownConfig>(() => {
-    const agentItems: ContextMenuAction[] = agents
+    const items: ContextMenuItem[] = agents
       .map((agent) => ({
         type: ContextMenuTypes.action,
         label: agent.name,
@@ -30,16 +30,10 @@ export function GraphView() {
       }))
       .sort((item1, item2) => item1.label.localeCompare(item2.label));
 
-    const allAgentsItem: ContextMenuAction = {
-      type: ContextMenuTypes.action,
-      label: "All agents",
-      icon: Network,
-      onClick: () => setFocusedAgentId(undefined),
-      selected: !focusedAgent,
-    };
-
-    return { menuId: HEADER_FOCUS_DROPDOWN_ID, items: [allAgentsItem].concat(agentItems) };
+    return { menuId: HEADER_FOCUS_DROPDOWN_ID, items };
   }, [agents, focusedAgent]);
+
+  const clearFocus = useCallback(() => setFocusedAgentId(undefined), []);
 
   const breadcrumbs = useMemo<HeaderBreadcrumb[] | undefined>(
     () => (focusedAgent ? [{ id: focusedAgent.id, label: focusedAgent.name }] : undefined),
@@ -48,7 +42,12 @@ export function GraphView() {
 
   return (
     <div className="flex flex-col h-full">
-      <HeaderPortal title={VIEW_TITLE} dropdown={headerDropdown} breadcrumbs={breadcrumbs} />
+      <HeaderPortal
+        title={VIEW_TITLE}
+        onTitleClick={focusedAgent ? clearFocus : undefined}
+        dropdown={headerDropdown}
+        breadcrumbs={breadcrumbs}
+      />
       <GraphCanvas className="relative flex-1" focusAgentId={focusedAgent?.id} showControls showLegend />
     </div>
   );
