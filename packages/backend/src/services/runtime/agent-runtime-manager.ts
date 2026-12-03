@@ -48,6 +48,7 @@ import { createAgentRunner as buildAgentRunner } from "../../runner/agent-runner
 import {
   AGENT_STREAM_EVENT_TYPE,
   type AgentStreamActivityEvent,
+  type AgentStreamTerminalEvent,
   type AgentStreamToolAutoApprovedEvent,
   type AgentStreamToolUseEvent,
   type PermissionRequestCallback,
@@ -560,6 +561,7 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     let lastAssistantMessage: string | undefined;
     const artifactsWritten: ArtifactRecord[] = [];
     let isAbortedOrError = false;
+    let lastTerminalEvent: AgentStreamTerminalEvent | undefined;
     let sideTurn: TurnSession | undefined;
     this.sideTurns.delete(agentId);
     try {
@@ -750,7 +752,7 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             break;
 
           case AGENT_STREAM_EVENT_TYPE.DONE: {
-            querySpan.endSuccess(event.durationMs, event.doneType);
+            lastTerminalEvent = event;
             const turnCostUsd = event.usage?.totalCostUsd ?? 0;
             if (!isSideTurn) {
               state.sessionUsage.totalCostUsd += turnCostUsd;
@@ -770,12 +772,12 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
           }
 
           case AGENT_STREAM_EVENT_TYPE.ABORTED:
-            querySpan.endAborted();
+            lastTerminalEvent = event;
             isAbortedOrError = true;
             break;
 
           case AGENT_STREAM_EVENT_TYPE.ERROR:
-            querySpan.endError(event.error);
+            lastTerminalEvent = event;
             isAbortedOrError = true;
             state.lastError = event.error;
             this.broadcaster.broadcast({
@@ -786,6 +788,10 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             });
             break;
         }
+      }
+
+      if (lastTerminalEvent) {
+        this.endQuerySpan(querySpan, lastTerminalEvent);
       }
     } catch (error) {
       querySpan.endError(error instanceof Error ? error : String(error));
@@ -812,6 +818,22 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     }
 
     return lastAssistantMessage;
+  }
+
+  private endQuerySpan(querySpan: AgentQuerySpan, terminalEvent: AgentStreamTerminalEvent): void {
+    switch (terminalEvent.type) {
+      case AGENT_STREAM_EVENT_TYPE.DONE:
+        querySpan.endSuccess(terminalEvent.durationMs, terminalEvent.doneType);
+        break;
+
+      case AGENT_STREAM_EVENT_TYPE.ABORTED:
+        querySpan.endAborted();
+        break;
+
+      case AGENT_STREAM_EVENT_TYPE.ERROR:
+        querySpan.endError(terminalEvent.error);
+        break;
+    }
   }
 
   private handleOobStreamEvent(

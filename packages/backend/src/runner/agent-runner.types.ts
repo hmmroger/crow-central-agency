@@ -193,14 +193,11 @@ export interface AgentStreamRateLimitInfoEvent extends AgentStreamEventCommon {
   rateLimitStatus: "allowed" | "allowed_warning" | "rejected";
   resetsAt?: number;
   rateLimitType?:
-    | "five_hour"
-    | "seven_day"
-    | "seven_day_opus"
-    | "seven_day_sonnet"
-    | "overage"
-    | "seven_day_overage_included";
+    "five_hour" | "seven_day" | "seven_day_opus" | "seven_day_sonnet" | "overage" | "seven_day_overage_included";
   utilization?: number;
 }
+
+export type AgentStreamTerminalEvent = AgentStreamDoneEvent | AgentStreamAbortedEvent | AgentStreamErrorEvent;
 
 export interface AgentStreamUsage {
   totalCostUsd: number;

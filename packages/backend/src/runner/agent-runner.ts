@@ -355,7 +355,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     }
 
     if (this.deliverLiveMessage(text)) {
-      log.info({ agentId: this.agentId }, "Message delivered live.");
+      log.info({ agentId: this.agentId }, "Message accepted for live delivery.");
       return;
     }
 

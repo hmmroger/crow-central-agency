@@ -113,19 +113,50 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
   }
 
   protected async *runProviderQuery(request: AgentRunQueryRequest): AsyncGenerator<AgentStreamEvent, void, unknown> {
-    const {
-      message,
-      messageSource,
-      agentConfig,
-      cwd,
-      systemPrompt,
-      instructionReminder,
-      timezone,
-      serverConfigs,
-      sessionId,
-      abortController,
-    } = request;
+    const { message, messageSource, instructionReminder, timezone } = request;
+    const inputChannel = new AsyncInputChannel<SDKUserMessage>();
+    inputChannel.push(
+      this.toSdkUserMessage(
+        messageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND
+          ? buildClaudeCommandPrompt(messageSource.command, message)
+          : userMessageForAgent(new Date(), message, timezone, instructionReminder)
+      )
+    );
 
+    this.inputChannel = inputChannel;
+    this.inputTimezone = timezone;
+    try {
+      yield* this.streamQuery(request, inputChannel);
+    } finally {
+      inputChannel.close();
+      this.inputChannel = undefined;
+      this.inputTimezone = undefined;
+    }
+  }
+
+  protected cancelProviderQuery(): void {
+    this.inputChannel?.close();
+    this.query?.close();
+  }
+
+  protected deliverLiveMessage(text: string): boolean {
+    if (!this.inputChannel) {
+      return false;
+    }
+
+    return this.inputChannel.push({
+      ...this.toSdkUserMessage(userMessageForAgent(new Date(), text, this.inputTimezone)),
+      priority: "next",
+      origin: { kind: "human" },
+      uuid: randomUUID(),
+    });
+  }
+
+  private async *streamQuery(
+    request: AgentRunQueryRequest,
+    inputChannel: AsyncInputChannel<SDKUserMessage>
+  ): AsyncGenerator<AgentStreamEvent, void, unknown> {
+    const { agentConfig, cwd, systemPrompt, serverConfigs, sessionId, abortController } = request;
     const mcpServers = await this.buildMcpServers(serverConfigs);
     // auto approve internal tools and filter out from discovered tools list
     const internalMcpPrefixes = serverConfigs
@@ -158,15 +189,6 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     // back to Claude-native allowedTools — the reference matcher — while everything else stays in
     // our set. Interim bridge for the D5 gap; empties once the real strategies land.
     const { ownedByMatcher, delegatedToNative } = partitionAllowRules(agentConfig.toolConfig.autoApprovedTools ?? []);
-
-    const inputChannel = new AsyncInputChannel<SDKUserMessage>();
-    inputChannel.push(
-      this.toSdkUserMessage(
-        messageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND
-          ? buildClaudeCommandPrompt(messageSource.command, message)
-          : userMessageForAgent(new Date(), message, timezone, instructionReminder)
-      )
-    );
 
     const queryInstance = sdkQuery({
       prompt: inputChannel,
@@ -203,16 +225,25 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     });
 
     this.query = queryInstance;
-    this.inputChannel = inputChannel;
-    this.inputTimezone = timezone;
     try {
       // Read to the stream's end: a message accepted just before the channel closed can add a turn.
+      let reportedCostUsd = 0;
       for await (const agentStreamEvent of processStream(this.agentId, queryInstance, internalMcpPrefixes)) {
-        if (agentStreamEvent.type === AGENT_STREAM_EVENT_TYPE.DONE) {
-          inputChannel.close();
+        if (agentStreamEvent.type !== AGENT_STREAM_EVENT_TYPE.DONE) {
+          yield agentStreamEvent;
+          continue;
         }
 
-        yield agentStreamEvent;
+        inputChannel.close();
+        const usage = agentStreamEvent.usage;
+        if (!usage) {
+          yield agentStreamEvent;
+          continue;
+        }
+
+        // The SDK reports cost cumulatively across a streamed query's turns.
+        yield { ...agentStreamEvent, usage: { ...usage, totalCostUsd: usage.totalCostUsd - reportedCostUsd } };
+        reportedCostUsd = usage.totalCostUsd;
       }
     } catch (error) {
       log.error(
@@ -220,29 +251,8 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
         "Agent stream processing failed"
       );
     } finally {
-      inputChannel.close();
-      this.inputChannel = undefined;
-      this.inputTimezone = undefined;
       this.query = undefined;
     }
-  }
-
-  protected cancelProviderQuery(): void {
-    this.inputChannel?.close();
-    this.query?.close();
-  }
-
-  protected deliverLiveMessage(text: string): boolean {
-    if (!this.inputChannel) {
-      return false;
-    }
-
-    return this.inputChannel.push({
-      ...this.toSdkUserMessage(userMessageForAgent(new Date(), text, this.inputTimezone)),
-      priority: "next",
-      origin: { kind: "human" },
-      uuid: randomUUID(),
-    });
   }
 
   private toSdkUserMessage(text: string): SDKUserMessage {
