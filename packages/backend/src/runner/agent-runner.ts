@@ -342,13 +342,12 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
       pendingReminder = undefined;
       // Injected messages not delivered mid-stream are sent as the next turn. The messages are assumed to be from user via injected WS request.
-      nextMessage = this.drainInjectedMessages();
+      const drained = this.takeInjectedMessages();
+      nextMessage = drained?.message;
+      nextMessageId = drained?.messageId;
       nextMessageSource = { sourceType: MESSAGE_SOURCE_TYPE.USER };
-      nextMessageId = undefined;
-      if (nextMessage) {
-        nextMessageId = randomUUID();
-        this.unannouncedInjectedMessages.push({ messageId: nextMessageId, message: nextMessage });
-        log.info({ agentId: this.agentId, messageId: nextMessageId }, "Delivering injected messages post query.");
+      if (drained) {
+        log.info({ agentId: this.agentId, messageId: drained.messageId }, "Delivering injected messages post query.");
       }
     }
   }
@@ -366,12 +365,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     const messageId = this.deliverLiveMessage(text);
     if (messageId) {
       log.info({ agentId: this.agentId, messageId }, "Message accepted for live delivery.");
-      if (this.querySessionId) {
-        this.emitUserMessageInjected(this.querySessionId, { messageId, message: text });
-      } else {
-        this.unannouncedInjectedMessages.push({ messageId, message: text });
-      }
-
+      this.announceInjectedMessage({ messageId, message: text });
       return;
     }
 
@@ -412,15 +406,30 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     return undefined;
   }
 
-  /** Take and clear any buffered injected messages, joined into a single message. */
+  /** Take and clear any buffered injected messages, joined into a single message, and announce it. */
   protected drainInjectedMessages(): string | undefined {
+    return this.takeInjectedMessages()?.message;
+  }
+
+  private takeInjectedMessages(): InjectedUserMessage | undefined {
     const injectedMessages = this.injectedMessages;
     if (!injectedMessages?.length) {
       return undefined;
     }
 
     this.injectedMessages = undefined;
-    return injectedMessages.join("\n\n");
+    const drained = { messageId: randomUUID(), message: injectedMessages.join("\n\n") };
+    this.announceInjectedMessage(drained);
+    return drained;
+  }
+
+  private announceInjectedMessage(injected: InjectedUserMessage): void {
+    if (this.querySessionId) {
+      this.emitUserMessageInjected(this.querySessionId, injected);
+      return;
+    }
+
+    this.unannouncedInjectedMessages.push(injected);
   }
 
   private async *runQuery(
@@ -480,7 +489,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
         // user message lands before any injected one.
         if (!this.querySessionId && agentStreamEvent.sessionId) {
           this.querySessionId = agentStreamEvent.sessionId;
-          this.announceInjectedMessages(this.querySessionId);
+          this.flushUnannouncedInjectedMessages(this.querySessionId);
         }
       }
 
@@ -518,7 +527,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     }
   }
 
-  private announceInjectedMessages(sessionId: string): void {
+  private flushUnannouncedInjectedMessages(sessionId: string): void {
     const injectedMessages = this.unannouncedInjectedMessages;
     this.unannouncedInjectedMessages = [];
     for (const injected of injectedMessages) {
