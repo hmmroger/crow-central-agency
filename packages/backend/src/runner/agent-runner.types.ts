@@ -70,6 +70,7 @@ export const AGENT_STREAM_EVENT_TYPE = {
 
   USAGE: "USAGE",
   MESSAGE_DONE: "MESSAGE_DONE",
+  USER_MESSAGE_INJECTED: "USER_MESSAGE_INJECTED",
 } as const;
 export type AgentStreamEventType = (typeof AGENT_STREAM_EVENT_TYPE)[keyof typeof AGENT_STREAM_EVENT_TYPE];
 
@@ -88,6 +89,7 @@ export type AgentStreamEvent =
   | AgentStreamToolUseProgressEvent
   | AgentStreamToolAutoApprovedEvent
   | AgentStreamMessageDoneEvent
+  | AgentStreamUserMessageInjectedEvent
   | AgentStreamUsageEvent
   | AgentStreamDoneEvent
   | AgentStreamRateLimitInfoEvent;
@@ -171,6 +173,17 @@ export interface AgentStreamMessageDoneEvent extends AgentStreamEventCommon {
   type: (typeof AGENT_STREAM_EVENT_TYPE)["MESSAGE_DONE"];
   messageId: string;
   message: unknown; // CLAUDE_CODE: SessionMessage; GITHUB_COPILOT: SessionEvent
+}
+
+export interface AgentStreamUserMessageInjectedEvent extends AgentStreamEventCommon {
+  type: (typeof AGENT_STREAM_EVENT_TYPE)["USER_MESSAGE_INJECTED"];
+  messageId: string;
+  message: string;
+}
+
+export interface LiveInjectedMessage {
+  messageId: string;
+  message: string;
 }
 
 export interface AgentStreamUsageEvent extends AgentStreamEventCommon {

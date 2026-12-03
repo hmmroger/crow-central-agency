@@ -628,6 +628,24 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             break;
           }
 
+          case AGENT_STREAM_EVENT_TYPE.USER_MESSAGE_INJECTED: {
+            const userMessage = await this.sessionManager.addUserMessage(
+              agent.type,
+              event.sessionId,
+              event.message,
+              event.messageId
+            );
+            this.recordInputHistory(state, event.message);
+            await this.persistAgentState(agentId);
+            this.broadcaster.broadcast({
+              type: SERVER_MESSAGE_TYPE.AGENT_MESSAGE,
+              agentId,
+              sessionId: event.sessionId,
+              message: userMessage,
+            });
+            break;
+          }
+
           case AGENT_STREAM_EVENT_TYPE.TOOLS_DISCOVERED:
             if (event.discoveredTools.length > 0) {
               await this.registry.setAvailableTools(agentId, event.discoveredTools);

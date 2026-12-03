@@ -139,17 +139,16 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     this.query?.close();
   }
 
-  protected deliverLiveMessage(text: string): boolean {
-    if (!this.inputChannel) {
-      return false;
-    }
-
-    return this.inputChannel.push({
+  protected deliverLiveMessage(text: string): string | undefined {
+    const uuid = randomUUID();
+    const isAccepted = this.inputChannel?.push({
       ...this.toSdkUserMessage(userMessageForAgent(new Date(), text, this.inputTimezone)),
       priority: "next",
       origin: { kind: "human" },
-      uuid: randomUUID(),
+      uuid,
     });
+
+    return isAccepted ? uuid : undefined;
   }
 
   private async *streamQuery(

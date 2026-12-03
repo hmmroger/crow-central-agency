@@ -122,13 +122,19 @@ export class SessionManager {
    * @param type - The agent type owning the session (used for cache identity / ordering)
    * @param sessionId - The session to add to
    * @param message - The user's text
+   * @param messageId - The id the provider records for this message, when known
    * @returns The created AgentMessage - canonical source for WS broadcast
    */
-  public async addUserMessage(type: AgentType, sessionId: string, message: string): Promise<AgentMessage> {
+  public async addUserMessage(
+    type: AgentType,
+    sessionId: string,
+    message: string,
+    messageId?: string
+  ): Promise<AgentMessage> {
     const messages = await this.loadMessages(type, sessionId);
     const timestamp = messages.length > 0 ? messages[messages.length - 1].timestamp + 1 : 0;
     const userMessage: AgentMessage = {
-      id: generateId(),
+      id: messageId ?? generateId(),
       role: AGENT_MESSAGE_ROLE.USER,
       type: AGENT_MESSAGE_TYPE.TEXT,
       content: message,

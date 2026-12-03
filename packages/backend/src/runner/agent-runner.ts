@@ -26,6 +26,8 @@ import {
   type AgentRunnerEvents,
   type AgentRunQueryRequest,
   type AgentStreamEvent,
+  type AgentStreamUserMessageInjectedEvent,
+  type LiveInjectedMessage,
 } from "./agent-runner.types.js";
 import type { CrowMcpManager } from "../mcp/crow-mcp-manager.js";
 import { isCrowSystemAgent } from "../utils/id-utils.js";
@@ -288,6 +290,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   private agentStatus: AgentStatus;
   private abortController?: AbortController;
   private injectedMessages?: string[];
+  private liveInjectedMessages: LiveInjectedMessage[] = [];
 
   constructor(
     protected readonly agentId: string,
@@ -354,8 +357,10 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
       throw new AppError(`Agent ${this.agentId} is not streaming`, APP_ERROR_CODES.AGENT_NOT_RUNNING);
     }
 
-    if (this.deliverLiveMessage(text)) {
-      log.info({ agentId: this.agentId }, "Message accepted for live delivery.");
+    const messageId = this.deliverLiveMessage(text);
+    if (messageId) {
+      this.liveInjectedMessages.push({ messageId, message: text });
+      log.info({ agentId: this.agentId, messageId }, "Message accepted for live delivery.");
       return;
     }
 
@@ -391,9 +396,9 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   /** Cancel the in-flight provider query, if any (provider-specific teardown). */
   protected abstract cancelProviderQuery(): void | Promise<void>;
 
-  /** Deliver an injected message into the running query. Returns false when live delivery is unavailable. */
-  protected deliverLiveMessage(_text: string): boolean {
-    return false;
+  /** Deliver an injected message into the running query. Returns its message id, or undefined when live delivery is unavailable. */
+  protected deliverLiveMessage(_text: string): string | undefined {
+    return undefined;
   }
 
   /** Take and clear any buffered injected messages, joined into a single message. */
@@ -458,8 +463,10 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
         }
 
         yield agentStreamEvent;
+        yield* this.takeLiveInjectedEvents(resolvedSessionId);
       }
 
+      yield* this.takeLiveInjectedEvents(resolvedSessionId);
       if (!hasDone && this.abortController?.signal.aborted) {
         yield {
           agentId: this.agentId,
@@ -478,8 +485,25 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
       };
     } finally {
       this.abortController = undefined;
+      this.liveInjectedMessages = [];
       this.updateAgentStatus(AGENT_STATUS.IDLE, messageSource);
     }
+  }
+
+  private takeLiveInjectedEvents(sessionId: string | undefined): AgentStreamUserMessageInjectedEvent[] {
+    if (!sessionId || !this.liveInjectedMessages.length) {
+      return [];
+    }
+
+    const injectedMessages = this.liveInjectedMessages;
+    this.liveInjectedMessages = [];
+    return injectedMessages.map(({ messageId, message }) => ({
+      agentId: this.agentId,
+      type: AGENT_STREAM_EVENT_TYPE.USER_MESSAGE_INJECTED,
+      sessionId,
+      messageId,
+      message,
+    }));
   }
 
   private updateAgentStatus(status: AgentStatus, messageSource: MessageSource): void {
