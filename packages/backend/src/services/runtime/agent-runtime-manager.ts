@@ -752,7 +752,10 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             break;
 
           case AGENT_STREAM_EVENT_TYPE.DONE: {
-            lastTerminalEvent = event;
+            if (!isAbortedOrError) {
+              lastTerminalEvent = event;
+            }
+
             const turnCostUsd = event.usage?.totalCostUsd ?? 0;
             if (!isSideTurn) {
               state.sessionUsage.totalCostUsd += turnCostUsd;
@@ -823,7 +826,7 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
   private endQuerySpan(querySpan: AgentQuerySpan, terminalEvent: AgentStreamTerminalEvent): void {
     switch (terminalEvent.type) {
       case AGENT_STREAM_EVENT_TYPE.DONE:
-        querySpan.endSuccess(terminalEvent.durationMs, terminalEvent.doneType);
+        querySpan.endSuccess(terminalEvent.doneType);
         break;
 
       case AGENT_STREAM_EVENT_TYPE.ABORTED:

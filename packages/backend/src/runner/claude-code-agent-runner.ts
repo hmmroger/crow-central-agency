@@ -242,8 +242,9 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
         }
 
         // The SDK reports cost cumulatively across a streamed query's turns.
-        yield { ...agentStreamEvent, usage: { ...usage, totalCostUsd: usage.totalCostUsd - reportedCostUsd } };
-        reportedCostUsd = usage.totalCostUsd;
+        const turnCostUsd = Math.max(0, usage.totalCostUsd - reportedCostUsd);
+        yield { ...agentStreamEvent, usage: { ...usage, totalCostUsd: turnCostUsd } };
+        reportedCostUsd = Math.max(reportedCostUsd, usage.totalCostUsd);
       }
     } catch (error) {
       log.error(
