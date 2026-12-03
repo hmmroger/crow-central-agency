@@ -225,24 +225,12 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     this.query = queryInstance;
     try {
       // Read to the stream's end: a message accepted just before the channel closed can add a turn.
-      let reportedCostUsd = 0;
       for await (const agentStreamEvent of processStream(this.agentId, queryInstance, internalMcpPrefixes)) {
-        if (agentStreamEvent.type !== AGENT_STREAM_EVENT_TYPE.DONE) {
-          yield agentStreamEvent;
-          continue;
+        if (agentStreamEvent.type === AGENT_STREAM_EVENT_TYPE.DONE) {
+          inputChannel.close();
         }
 
-        inputChannel.close();
-        const usage = agentStreamEvent.usage;
-        if (!usage) {
-          yield agentStreamEvent;
-          continue;
-        }
-
-        // The SDK reports cost cumulatively across a streamed query's turns.
-        const turnCostUsd = Math.max(0, usage.totalCostUsd - reportedCostUsd);
-        yield { ...agentStreamEvent, usage: { ...usage, totalCostUsd: turnCostUsd } };
-        reportedCostUsd = Math.max(reportedCostUsd, usage.totalCostUsd);
+        yield agentStreamEvent;
       }
     } catch (error) {
       log.error(

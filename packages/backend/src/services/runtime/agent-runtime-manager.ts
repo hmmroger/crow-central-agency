@@ -757,9 +757,9 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
               lastTerminalEvent = event;
             }
 
-            const turnCostUsd = event.usage?.totalCostUsd ?? 0;
+            const sessionCostUsd = event.usage?.totalCostUsd ?? 0;
             if (!isSideTurn) {
-              state.sessionUsage.totalCostUsd += turnCostUsd;
+              state.sessionUsage.totalCostUsd = sessionCostUsd;
               state.sessionUsage.contextUsed = 0;
               state.sessionUsage.contextTotal = event.usage?.contextTotal ?? 0;
             }
@@ -769,7 +769,7 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
               agentId,
               sessionId: event.sessionId,
               subtype: event.doneType,
-              totalCostUsd: isSideTurn ? turnCostUsd : state.sessionUsage.totalCostUsd,
+              totalCostUsd: sessionCostUsd,
               durationMs: event.durationMs,
             });
             break;
