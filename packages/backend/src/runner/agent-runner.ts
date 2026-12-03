@@ -1,3 +1,4 @@
+import { randomUUID, type UUID } from "node:crypto";
 import {
   AGENT_STATUS,
   ENTITY_TYPE,
@@ -26,6 +27,7 @@ import {
   type AgentRunnerEvents,
   type AgentRunQueryRequest,
   type AgentStreamEvent,
+  type InjectedUserMessage,
 } from "./agent-runner.types.js";
 import type { CrowMcpManager } from "../mcp/crow-mcp-manager.js";
 import { isCrowSystemAgent } from "../utils/id-utils.js";
@@ -288,6 +290,8 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   private agentStatus: AgentStatus;
   private abortController?: AbortController;
   private injectedMessages?: string[];
+  private querySessionId?: string;
+  private unannouncedInjectedMessages: InjectedUserMessage[] = [];
 
   constructor(
     protected readonly agentId: string,
@@ -320,10 +324,12 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     const agentConfig = this.registry.getAgent(this.agentId);
     let nextMessage: string | undefined = message;
     let nextMessageSource = messageSource;
+    let nextMessageId: UUID | undefined;
     let pendingReminder = instructionReminder;
     while (nextMessage || (nextMessage !== undefined && nextMessageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND)) {
       const agentStream = this.runQuery(
         nextMessage,
+        nextMessageId,
         nextMessageSource,
         activeDomainFragmentIds,
         agentConfig,
@@ -336,22 +342,31 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
       pendingReminder = undefined;
       // Injected messages not delivered mid-stream are sent as the next turn. The messages are assumed to be from user via injected WS request.
-      nextMessage = this.drainInjectedMessages();
+      const drained = this.takeInjectedMessages();
+      nextMessage = drained?.message;
+      nextMessageId = drained?.messageId;
       nextMessageSource = { sourceType: MESSAGE_SOURCE_TYPE.USER };
-      if (nextMessage) {
-        log.info({ agentId: this.agentId }, "Delivering injected messages post query.");
+      if (drained) {
+        log.info({ agentId: this.agentId, messageId: drained.messageId }, "Delivering injected messages post query.");
       }
     }
   }
 
   /**
    * Inject a message into an active agent stream.
-   * The message is buffered and delivered by the provider subclass according to its capabilities
-   * (e.g. as a systemMessage via the next tool-use hook), falling back to the next query turn.
+   * The provider first gets to deliver it live into the running query. If it declines, the message is
+   * buffered for the provider to drain at its own delivery points, falling back to the next query turn.
    */
   public injectMessage(text: string): void {
     if (!this.abortController) {
       throw new AppError(`Agent ${this.agentId} is not streaming`, APP_ERROR_CODES.AGENT_NOT_RUNNING);
+    }
+
+    const messageId = this.deliverLiveMessage(text);
+    if (messageId) {
+      log.info({ agentId: this.agentId, messageId }, "Message accepted for live delivery.");
+      this.announceInjectedMessage({ messageId, message: text });
+      return;
     }
 
     if (!this.injectedMessages) {
@@ -386,19 +401,40 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   /** Cancel the in-flight provider query, if any (provider-specific teardown). */
   protected abstract cancelProviderQuery(): void | Promise<void>;
 
-  /** Take and clear any buffered injected messages, joined into a single message. */
+  /** Deliver an injected message into the running query. Returns its message id, or undefined when live delivery is unavailable. */
+  protected deliverLiveMessage(_text: string): UUID | undefined {
+    return undefined;
+  }
+
+  /** Take and clear any buffered injected messages, joined into a single message, and announce it. */
   protected drainInjectedMessages(): string | undefined {
+    return this.takeInjectedMessages()?.message;
+  }
+
+  private takeInjectedMessages(): InjectedUserMessage | undefined {
     const injectedMessages = this.injectedMessages;
     if (!injectedMessages?.length) {
       return undefined;
     }
 
     this.injectedMessages = undefined;
-    return injectedMessages.join("\n\n");
+    const drained = { messageId: randomUUID(), message: injectedMessages.join("\n\n") };
+    this.announceInjectedMessage(drained);
+    return drained;
+  }
+
+  private announceInjectedMessage(injected: InjectedUserMessage): void {
+    if (this.querySessionId) {
+      this.emitUserMessageInjected(this.querySessionId, injected);
+      return;
+    }
+
+    this.unannouncedInjectedMessages.push(injected);
   }
 
   private async *runQuery(
     message: string,
+    messageId: UUID | undefined,
     messageSource: MessageSource,
     activeDomainFragmentIds: string[],
     agentConfig: AgentConfig,
@@ -422,6 +458,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     this.abortController = new AbortController();
     const request: AgentRunQueryRequest = {
       message,
+      messageId,
       messageSource,
       sessionId,
       cwd,
@@ -448,6 +485,12 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
         }
 
         yield agentStreamEvent;
+        // Announce only after the consumer has handled the query's first event, so the turn's own
+        // user message lands before any injected one.
+        if (!this.querySessionId && agentStreamEvent.sessionId) {
+          this.querySessionId = agentStreamEvent.sessionId;
+          this.flushUnannouncedInjectedMessages(this.querySessionId);
+        }
       }
 
       if (!hasDone && this.abortController?.signal.aborted) {
@@ -468,8 +511,32 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
       };
     } finally {
       this.abortController = undefined;
+      this.querySessionId = undefined;
+      if (this.unannouncedInjectedMessages.length) {
+        log.warn(
+          {
+            agentId: this.agentId,
+            messageIds: this.unannouncedInjectedMessages.map((injected) => injected.messageId),
+          },
+          "Dropped accepted injected messages: query ended before a session was established."
+        );
+        this.unannouncedInjectedMessages = [];
+      }
+
       this.updateAgentStatus(AGENT_STATUS.IDLE, messageSource);
     }
+  }
+
+  private flushUnannouncedInjectedMessages(sessionId: string): void {
+    const injectedMessages = this.unannouncedInjectedMessages;
+    this.unannouncedInjectedMessages = [];
+    for (const injected of injectedMessages) {
+      this.emitUserMessageInjected(sessionId, injected);
+    }
+  }
+
+  private emitUserMessageInjected(sessionId: string, injected: InjectedUserMessage): void {
+    this.emit("userMessageInjected", { agentId: this.agentId, sessionId, ...injected });
   }
 
   private updateAgentStatus(status: AgentStatus, messageSource: MessageSource): void {

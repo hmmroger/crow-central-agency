@@ -48,10 +48,12 @@ import { createAgentRunner as buildAgentRunner } from "../../runner/agent-runner
 import {
   AGENT_STREAM_EVENT_TYPE,
   type AgentStreamActivityEvent,
+  type AgentStreamTerminalEvent,
   type AgentStreamToolAutoApprovedEvent,
   type AgentStreamToolUseEvent,
   type PermissionRequestCallback,
   type QuestionRequestCallback,
+  type UserMessageInjectedEvent,
 } from "../../runner/agent-runner.types.js";
 import type { CrowMcpManager } from "../../mcp/crow-mcp-manager.js";
 import type { AgentTaskManager } from "../agent-task-manager.js";
@@ -560,6 +562,7 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     let lastAssistantMessage: string | undefined;
     const artifactsWritten: ArtifactRecord[] = [];
     let isAbortedOrError = false;
+    let lastTerminalEvent: AgentStreamTerminalEvent | undefined;
     let sideTurn: TurnSession | undefined;
     this.sideTurns.delete(agentId);
     try {
@@ -750,10 +753,16 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             break;
 
           case AGENT_STREAM_EVENT_TYPE.DONE: {
-            querySpan.endSuccess(event.durationMs, event.doneType);
-            const turnCostUsd = event.usage?.totalCostUsd ?? 0;
+            if (!isAbortedOrError) {
+              lastTerminalEvent = event;
+            }
+
+            const reportedCostUsd = event.usage?.totalCostUsd ?? 0;
             if (!isSideTurn) {
-              state.sessionUsage.totalCostUsd += turnCostUsd;
+              if (reportedCostUsd > 0) {
+                state.sessionUsage.totalCostUsd = reportedCostUsd;
+              }
+
               state.sessionUsage.contextUsed = 0;
               state.sessionUsage.contextTotal = event.usage?.contextTotal ?? 0;
             }
@@ -763,19 +772,19 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
               agentId,
               sessionId: event.sessionId,
               subtype: event.doneType,
-              totalCostUsd: isSideTurn ? turnCostUsd : state.sessionUsage.totalCostUsd,
+              totalCostUsd: isSideTurn ? reportedCostUsd : state.sessionUsage.totalCostUsd,
               durationMs: event.durationMs,
             });
             break;
           }
 
           case AGENT_STREAM_EVENT_TYPE.ABORTED:
-            querySpan.endAborted();
+            lastTerminalEvent = event;
             isAbortedOrError = true;
             break;
 
           case AGENT_STREAM_EVENT_TYPE.ERROR:
-            querySpan.endError(event.error);
+            lastTerminalEvent = event;
             isAbortedOrError = true;
             state.lastError = event.error;
             this.broadcaster.broadcast({
@@ -786,6 +795,10 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             });
             break;
         }
+      }
+
+      if (lastTerminalEvent) {
+        this.endQuerySpan(querySpan, lastTerminalEvent);
       }
     } catch (error) {
       querySpan.endError(error instanceof Error ? error : String(error));
@@ -812,6 +825,22 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     }
 
     return lastAssistantMessage;
+  }
+
+  private endQuerySpan(querySpan: AgentQuerySpan, terminalEvent: AgentStreamTerminalEvent): void {
+    switch (terminalEvent.type) {
+      case AGENT_STREAM_EVENT_TYPE.DONE:
+        querySpan.endSuccess(terminalEvent.doneType);
+        break;
+
+      case AGENT_STREAM_EVENT_TYPE.ABORTED:
+        querySpan.endAborted();
+        break;
+
+      case AGENT_STREAM_EVENT_TYPE.ERROR:
+        querySpan.endError(terminalEvent.error);
+        break;
+    }
   }
 
   private handleOobStreamEvent(
@@ -967,6 +996,16 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     this.sendMessage(agentId, next.message, next.source).catch((error) => {
       log.error({ agentId, queueEntryId: next.id, error }, "Failed to process drained message");
     });
+  }
+
+  private async onUserMessageInjected(event: UserMessageInjectedEvent): Promise<void> {
+    const { agentId, sessionId, messageId, message } = event;
+    const agent = this.registry.getAgent(agentId);
+    const state = this.ensureState(agentId);
+    const userMessage = await this.sessionManager.addUserMessage(agent.type, sessionId, message, messageId);
+    this.recordInputHistory(state, message);
+    await this.persistAgentState(agentId);
+    this.broadcaster.broadcast({ type: SERVER_MESSAGE_TYPE.AGENT_MESSAGE, agentId, sessionId, message: userMessage });
   }
 
   /**
@@ -1361,6 +1400,11 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     agentRunner.on("agentStatusChanged", ({ agentId: runnerId, status, messageSource }) =>
       this.onAgentStatusChanged(runnerId, status, messageSource)
     );
+    agentRunner.on("userMessageInjected", (event) => {
+      this.onUserMessageInjected(event).catch((error) => {
+        log.error({ agentId: event.agentId, messageId: event.messageId, error }, "Failed to record injected message");
+      });
+    });
 
     return agentRunner;
   }

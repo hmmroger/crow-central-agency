@@ -70,6 +70,7 @@ function getMetrics(): AgentMetrics {
 export class AgentQuerySpan {
   private readonly span: Span;
   private readonly agentAttributes: AgentAttributes;
+  private readonly startedAt = performance.now();
 
   constructor(span: Span, agentAttributes: AgentAttributes) {
     this.span = span;
@@ -105,7 +106,8 @@ export class AgentQuerySpan {
   }
 
   /** End span on successful query completion */
-  public endSuccess(durationMs: number, doneType: string): void {
+  public endSuccess(doneType: string): void {
+    const durationMs = performance.now() - this.startedAt;
     getMetrics().duration.record(durationMs / MS_PER_SECOND, { ...this.agentAttributes });
 
     this.span.setAttribute("agent.done_type", doneType);

@@ -1,3 +1,4 @@
+import type { UUID } from "node:crypto";
 import type { EventMap } from "../core/event-bus/event-bus.types.js";
 import type { PermissionResult } from "../services/runtime/permission-handler.types.js";
 import type {
@@ -10,12 +11,25 @@ import type {
 import type { MessageSource } from "../services/message-queue-manager.types.js";
 import type { CrowMcpServerConfig } from "../mcp/crow-mcp-manager.types.js";
 
+export interface InjectedUserMessage {
+  messageId: UUID;
+  message: string;
+}
+
+export interface UserMessageInjectedEvent extends InjectedUserMessage {
+  agentId: string;
+  sessionId: string;
+}
+
 export interface AgentRunnerEvents extends EventMap {
   agentStatusChanged: { agentId: string; status: AgentStatus; messageSource: MessageSource };
+  userMessageInjected: UserMessageInjectedEvent;
 }
 
 export interface AgentRunQueryRequest {
   message: string;
+  /** Provider message id for the first message, when the base already announced it under that id. */
+  messageId?: UUID;
   messageSource: MessageSource;
   sessionId?: string;
   cwd: string;
@@ -193,14 +207,11 @@ export interface AgentStreamRateLimitInfoEvent extends AgentStreamEventCommon {
   rateLimitStatus: "allowed" | "allowed_warning" | "rejected";
   resetsAt?: number;
   rateLimitType?:
-    | "five_hour"
-    | "seven_day"
-    | "seven_day_opus"
-    | "seven_day_sonnet"
-    | "overage"
-    | "seven_day_overage_included";
+    "five_hour" | "seven_day" | "seven_day_opus" | "seven_day_sonnet" | "overage" | "seven_day_overage_included";
   utilization?: number;
 }
+
+export type AgentStreamTerminalEvent = AgentStreamDoneEvent | AgentStreamAbortedEvent | AgentStreamErrorEvent;
 
 export interface AgentStreamUsage {
   totalCostUsd: number;
