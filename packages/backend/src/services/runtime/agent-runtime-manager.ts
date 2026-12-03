@@ -53,6 +53,7 @@ import {
   type AgentStreamToolUseEvent,
   type PermissionRequestCallback,
   type QuestionRequestCallback,
+  type UserMessageInjectedEvent,
 } from "../../runner/agent-runner.types.js";
 import type { CrowMcpManager } from "../../mcp/crow-mcp-manager.js";
 import type { AgentTaskManager } from "../agent-task-manager.js";
@@ -628,24 +629,6 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
             break;
           }
 
-          case AGENT_STREAM_EVENT_TYPE.USER_MESSAGE_INJECTED: {
-            const userMessage = await this.sessionManager.addUserMessage(
-              agent.type,
-              event.sessionId,
-              event.message,
-              event.messageId
-            );
-            this.recordInputHistory(state, event.message);
-            await this.persistAgentState(agentId);
-            this.broadcaster.broadcast({
-              type: SERVER_MESSAGE_TYPE.AGENT_MESSAGE,
-              agentId,
-              sessionId: event.sessionId,
-              message: userMessage,
-            });
-            break;
-          }
-
           case AGENT_STREAM_EVENT_TYPE.TOOLS_DISCOVERED:
             if (event.discoveredTools.length > 0) {
               await this.registry.setAvailableTools(agentId, event.discoveredTools);
@@ -1010,6 +993,16 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     this.sendMessage(agentId, next.message, next.source).catch((error) => {
       log.error({ agentId, queueEntryId: next.id, error }, "Failed to process drained message");
     });
+  }
+
+  private async onUserMessageInjected(event: UserMessageInjectedEvent): Promise<void> {
+    const { agentId, sessionId, messageId, message } = event;
+    const agent = this.registry.getAgent(agentId);
+    const state = this.ensureState(agentId);
+    const userMessage = await this.sessionManager.addUserMessage(agent.type, sessionId, message, messageId);
+    this.recordInputHistory(state, message);
+    await this.persistAgentState(agentId);
+    this.broadcaster.broadcast({ type: SERVER_MESSAGE_TYPE.AGENT_MESSAGE, agentId, sessionId, message: userMessage });
   }
 
   /**
@@ -1404,6 +1397,11 @@ export class AgentRuntimeManager extends EventBus<AgentRuntimeManagerEvents> {
     agentRunner.on("agentStatusChanged", ({ agentId: runnerId, status, messageSource }) =>
       this.onAgentStatusChanged(runnerId, status, messageSource)
     );
+    agentRunner.on("userMessageInjected", (event) => {
+      this.onUserMessageInjected(event).catch((error) => {
+        log.error({ agentId: event.agentId, messageId: event.messageId, error }, "Failed to record injected message");
+      });
+    });
 
     return agentRunner;
   }

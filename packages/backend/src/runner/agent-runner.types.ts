@@ -1,3 +1,4 @@
+import type { UUID } from "node:crypto";
 import type { EventMap } from "../core/event-bus/event-bus.types.js";
 import type { PermissionResult } from "../services/runtime/permission-handler.types.js";
 import type {
@@ -10,12 +11,25 @@ import type {
 import type { MessageSource } from "../services/message-queue-manager.types.js";
 import type { CrowMcpServerConfig } from "../mcp/crow-mcp-manager.types.js";
 
+export interface InjectedUserMessage {
+  messageId: UUID;
+  message: string;
+}
+
+export interface UserMessageInjectedEvent extends InjectedUserMessage {
+  agentId: string;
+  sessionId: string;
+}
+
 export interface AgentRunnerEvents extends EventMap {
   agentStatusChanged: { agentId: string; status: AgentStatus; messageSource: MessageSource };
+  userMessageInjected: UserMessageInjectedEvent;
 }
 
 export interface AgentRunQueryRequest {
   message: string;
+  /** Provider message id for the first message, when the base already announced it under that id. */
+  messageId?: UUID;
   messageSource: MessageSource;
   sessionId?: string;
   cwd: string;
@@ -70,7 +84,6 @@ export const AGENT_STREAM_EVENT_TYPE = {
 
   USAGE: "USAGE",
   MESSAGE_DONE: "MESSAGE_DONE",
-  USER_MESSAGE_INJECTED: "USER_MESSAGE_INJECTED",
 } as const;
 export type AgentStreamEventType = (typeof AGENT_STREAM_EVENT_TYPE)[keyof typeof AGENT_STREAM_EVENT_TYPE];
 
@@ -89,7 +102,6 @@ export type AgentStreamEvent =
   | AgentStreamToolUseProgressEvent
   | AgentStreamToolAutoApprovedEvent
   | AgentStreamMessageDoneEvent
-  | AgentStreamUserMessageInjectedEvent
   | AgentStreamUsageEvent
   | AgentStreamDoneEvent
   | AgentStreamRateLimitInfoEvent;
@@ -173,17 +185,6 @@ export interface AgentStreamMessageDoneEvent extends AgentStreamEventCommon {
   type: (typeof AGENT_STREAM_EVENT_TYPE)["MESSAGE_DONE"];
   messageId: string;
   message: unknown; // CLAUDE_CODE: SessionMessage; GITHUB_COPILOT: SessionEvent
-}
-
-export interface AgentStreamUserMessageInjectedEvent extends AgentStreamEventCommon {
-  type: (typeof AGENT_STREAM_EVENT_TYPE)["USER_MESSAGE_INJECTED"];
-  messageId: string;
-  message: string;
-}
-
-export interface LiveInjectedMessage {
-  messageId: string;
-  message: string;
 }
 
 export interface AgentStreamUsageEvent extends AgentStreamEventCommon {

@@ -1,3 +1,4 @@
+import { randomUUID, type UUID } from "node:crypto";
 import {
   AGENT_STATUS,
   ENTITY_TYPE,
@@ -26,8 +27,7 @@ import {
   type AgentRunnerEvents,
   type AgentRunQueryRequest,
   type AgentStreamEvent,
-  type AgentStreamUserMessageInjectedEvent,
-  type LiveInjectedMessage,
+  type InjectedUserMessage,
 } from "./agent-runner.types.js";
 import type { CrowMcpManager } from "../mcp/crow-mcp-manager.js";
 import { isCrowSystemAgent } from "../utils/id-utils.js";
@@ -290,7 +290,8 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   private agentStatus: AgentStatus;
   private abortController?: AbortController;
   private injectedMessages?: string[];
-  private liveInjectedMessages: LiveInjectedMessage[] = [];
+  private querySessionId?: string;
+  private unannouncedInjectedMessages: InjectedUserMessage[] = [];
 
   constructor(
     protected readonly agentId: string,
@@ -323,10 +324,12 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     const agentConfig = this.registry.getAgent(this.agentId);
     let nextMessage: string | undefined = message;
     let nextMessageSource = messageSource;
+    let nextMessageId: UUID | undefined;
     let pendingReminder = instructionReminder;
     while (nextMessage || (nextMessage !== undefined && nextMessageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND)) {
       const agentStream = this.runQuery(
         nextMessage,
+        nextMessageId,
         nextMessageSource,
         activeDomainFragmentIds,
         agentConfig,
@@ -341,8 +344,11 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
       // Injected messages not delivered mid-stream are sent as the next turn. The messages are assumed to be from user via injected WS request.
       nextMessage = this.drainInjectedMessages();
       nextMessageSource = { sourceType: MESSAGE_SOURCE_TYPE.USER };
+      nextMessageId = undefined;
       if (nextMessage) {
-        log.info({ agentId: this.agentId }, "Delivering injected messages post query.");
+        nextMessageId = randomUUID();
+        this.unannouncedInjectedMessages.push({ messageId: nextMessageId, message: nextMessage });
+        log.info({ agentId: this.agentId, messageId: nextMessageId }, "Delivering injected messages post query.");
       }
     }
   }
@@ -359,8 +365,13 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
     const messageId = this.deliverLiveMessage(text);
     if (messageId) {
-      this.liveInjectedMessages.push({ messageId, message: text });
       log.info({ agentId: this.agentId, messageId }, "Message accepted for live delivery.");
+      if (this.querySessionId) {
+        this.emitUserMessageInjected(this.querySessionId, { messageId, message: text });
+      } else {
+        this.unannouncedInjectedMessages.push({ messageId, message: text });
+      }
+
       return;
     }
 
@@ -397,7 +408,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
   protected abstract cancelProviderQuery(): void | Promise<void>;
 
   /** Deliver an injected message into the running query. Returns its message id, or undefined when live delivery is unavailable. */
-  protected deliverLiveMessage(_text: string): string | undefined {
+  protected deliverLiveMessage(_text: string): UUID | undefined {
     return undefined;
   }
 
@@ -414,6 +425,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
   private async *runQuery(
     message: string,
+    messageId: UUID | undefined,
     messageSource: MessageSource,
     activeDomainFragmentIds: string[],
     agentConfig: AgentConfig,
@@ -437,6 +449,7 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
     this.abortController = new AbortController();
     const request: AgentRunQueryRequest = {
       message,
+      messageId,
       messageSource,
       sessionId,
       cwd,
@@ -463,10 +476,14 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
         }
 
         yield agentStreamEvent;
-        yield* this.takeLiveInjectedEvents(resolvedSessionId);
+        // Announce only after the consumer has handled the query's first event, so the turn's own
+        // user message lands before any injected one.
+        if (!this.querySessionId && agentStreamEvent.sessionId) {
+          this.querySessionId = agentStreamEvent.sessionId;
+          this.announceInjectedMessages(this.querySessionId);
+        }
       }
 
-      yield* this.takeLiveInjectedEvents(resolvedSessionId);
       if (!hasDone && this.abortController?.signal.aborted) {
         yield {
           agentId: this.agentId,
@@ -485,25 +502,32 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
       };
     } finally {
       this.abortController = undefined;
-      this.liveInjectedMessages = [];
+      this.querySessionId = undefined;
+      if (this.unannouncedInjectedMessages.length) {
+        log.warn(
+          {
+            agentId: this.agentId,
+            messageIds: this.unannouncedInjectedMessages.map((injected) => injected.messageId),
+          },
+          "Dropped accepted injected messages: query ended before a session was established."
+        );
+        this.unannouncedInjectedMessages = [];
+      }
+
       this.updateAgentStatus(AGENT_STATUS.IDLE, messageSource);
     }
   }
 
-  private takeLiveInjectedEvents(sessionId: string | undefined): AgentStreamUserMessageInjectedEvent[] {
-    if (!sessionId || !this.liveInjectedMessages.length) {
-      return [];
+  private announceInjectedMessages(sessionId: string): void {
+    const injectedMessages = this.unannouncedInjectedMessages;
+    this.unannouncedInjectedMessages = [];
+    for (const injected of injectedMessages) {
+      this.emitUserMessageInjected(sessionId, injected);
     }
+  }
 
-    const injectedMessages = this.liveInjectedMessages;
-    this.liveInjectedMessages = [];
-    return injectedMessages.map(({ messageId, message }) => ({
-      agentId: this.agentId,
-      type: AGENT_STREAM_EVENT_TYPE.USER_MESSAGE_INJECTED,
-      sessionId,
-      messageId,
-      message,
-    }));
+  private emitUserMessageInjected(sessionId: string, injected: InjectedUserMessage): void {
+    this.emit("userMessageInjected", { agentId: this.agentId, sessionId, ...injected });
   }
 
   private updateAgentStatus(status: AgentStatus, messageSource: MessageSource): void {

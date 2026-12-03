@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, type UUID } from "node:crypto";
 import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import type {
   CanUseTool,
@@ -113,15 +113,14 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
   }
 
   protected async *runProviderQuery(request: AgentRunQueryRequest): AsyncGenerator<AgentStreamEvent, void, unknown> {
-    const { message, messageSource, instructionReminder, timezone } = request;
+    const { message, messageId, messageSource, instructionReminder, timezone } = request;
     const inputChannel = new AsyncInputChannel<SDKUserMessage>();
-    inputChannel.push(
-      this.toSdkUserMessage(
-        messageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND
-          ? buildClaudeCommandPrompt(messageSource.command, message)
-          : userMessageForAgent(new Date(), message, timezone, instructionReminder)
-      )
+    const firstMessage = this.toSdkUserMessage(
+      messageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND
+        ? buildClaudeCommandPrompt(messageSource.command, message)
+        : userMessageForAgent(new Date(), message, timezone, instructionReminder)
     );
+    inputChannel.push(messageId ? { ...firstMessage, uuid: messageId } : firstMessage);
 
     this.inputChannel = inputChannel;
     this.inputTimezone = timezone;
@@ -139,7 +138,7 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     this.query?.close();
   }
 
-  protected deliverLiveMessage(text: string): string | undefined {
+  protected deliverLiveMessage(text: string): UUID | undefined {
     const uuid = randomUUID();
     const isAccepted = this.inputChannel?.push({
       ...this.toSdkUserMessage(userMessageForAgent(new Date(), text, this.inputTimezone)),
