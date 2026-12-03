@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import type {
   CanUseTool,
@@ -7,6 +8,7 @@ import type {
   HookInput,
   Query,
   McpServerConfig,
+  SDKUserMessage,
   ThinkingConfig,
 } from "@anthropic-ai/claude-agent-sdk";
 import {
@@ -31,6 +33,7 @@ import { env } from "../config/env.js";
 import { DEFAULT_PERMISSION_DENY_MESSAGE } from "../config/constants.js";
 import { logger } from "../utils/logger.js";
 import { userMessageForAgent } from "../utils/message-template.js";
+import { AsyncInputChannel } from "../utils/async-input-channel.js";
 import {
   AGENT_STREAM_EVENT_TYPE,
   type AgentRunQueryRequest,
@@ -87,11 +90,13 @@ function buildThinkingOption(
 /**
  * Claude Code agent runner. Translates a provider-agnostic AgentRunQueryRequest into a
  * `@anthropic-ai/claude-agent-sdk` query, drives the SDK stream through the shared stream
- * processor, and delivers injected messages via the PreToolUse hook. The base class owns status,
- * the abort signal, and ABORTED/ERROR synthesis.
+ * processor, and delivers injected messages live through the query's streamed input. The base class
+ * owns status, the abort signal, and ABORTED/ERROR synthesis.
  */
 export class ClaudeCodeAgentRunner extends AgentRunner {
   private query?: Query;
+  private inputChannel?: AsyncInputChannel<SDKUserMessage>;
+  private inputTimezone?: string;
 
   constructor(
     agentId: string,
@@ -154,11 +159,17 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     // our set. Interim bridge for the D5 gap; empties once the real strategies land.
     const { ownedByMatcher, delegatedToNative } = partitionAllowRules(agentConfig.toolConfig.autoApprovedTools ?? []);
 
-    const queryInstance = sdkQuery({
-      prompt:
+    const inputChannel = new AsyncInputChannel<SDKUserMessage>();
+    inputChannel.push(
+      this.toSdkUserMessage(
         messageSource.sourceType === MESSAGE_SOURCE_TYPE.COMMAND
           ? buildClaudeCommandPrompt(messageSource.command, message)
-          : userMessageForAgent(new Date(), message, timezone, instructionReminder),
+          : userMessageForAgent(new Date(), message, timezone, instructionReminder)
+      )
+    );
+
+    const queryInstance = sdkQuery({
+      prompt: inputChannel,
       options: {
         cwd,
         model: resolveModel(agentConfig.model),
@@ -192,8 +203,15 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
     });
 
     this.query = queryInstance;
+    this.inputChannel = inputChannel;
+    this.inputTimezone = timezone;
     try {
+      // Read to the stream's end: a message accepted just before the channel closed can add a turn.
       for await (const agentStreamEvent of processStream(this.agentId, queryInstance, internalMcpPrefixes)) {
+        if (agentStreamEvent.type === AGENT_STREAM_EVENT_TYPE.DONE) {
+          inputChannel.close();
+        }
+
         yield agentStreamEvent;
       }
     } catch (error) {
@@ -202,12 +220,37 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
         "Agent stream processing failed"
       );
     } finally {
+      inputChannel.close();
+      this.inputChannel = undefined;
+      this.inputTimezone = undefined;
       this.query = undefined;
     }
   }
 
   protected cancelProviderQuery(): void {
+    this.inputChannel?.close();
     this.query?.close();
+  }
+
+  protected deliverLiveMessage(text: string): boolean {
+    if (!this.inputChannel) {
+      return false;
+    }
+
+    return this.inputChannel.push({
+      ...this.toSdkUserMessage(userMessageForAgent(new Date(), text, this.inputTimezone)),
+      priority: "next",
+      origin: { kind: "human" },
+      uuid: randomUUID(),
+    });
+  }
+
+  private toSdkUserMessage(text: string): SDKUserMessage {
+    return {
+      type: "user",
+      message: { role: "user", content: [{ type: "text", text }] },
+      parent_tool_use_id: null,
+    };
   }
 
   private buildCanUseTool(
@@ -344,11 +387,6 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
           hooks: [systemToolUseHookHandler],
         },
       ],
-      PostToolUse: [
-        {
-          hooks: [systemToolUseHookHandler],
-        },
-      ],
     };
   }
 
@@ -369,22 +407,6 @@ export class ClaudeCodeAgentRunner extends AgentRunner {
         }
       } catch (error) {
         log.warn({ agentId: this.agentId, error }, "PreToolUse hook broadcast failed");
-      }
-
-      // Only try to inject on main agent
-      if ((input.hook_event_name === "PreToolUse" || input.hook_event_name === "PostToolUse") && !input.agent_id) {
-        // Drain any injected messages and deliver as additionalContext so the model actually reads them.
-        const additionalContext = this.drainInjectedMessages();
-        if (additionalContext) {
-          log.info({ agentId: this.agentId }, "Delivering injected messages via hook");
-          return {
-            continue: true,
-            hookSpecificOutput: {
-              hookEventName: input.hook_event_name,
-              additionalContext,
-            },
-          };
-        }
       }
 
       return { continue: true };

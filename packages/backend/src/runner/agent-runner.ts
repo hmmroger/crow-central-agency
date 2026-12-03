@@ -346,12 +346,17 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
   /**
    * Inject a message into an active agent stream.
-   * The message is buffered and delivered by the provider subclass according to its capabilities
-   * (e.g. as a systemMessage via the next tool-use hook), falling back to the next query turn.
+   * The provider first gets to deliver it live into the running query. If it declines, the message is
+   * buffered for the provider to drain at its own delivery points, falling back to the next query turn.
    */
   public injectMessage(text: string): void {
     if (!this.abortController) {
       throw new AppError(`Agent ${this.agentId} is not streaming`, APP_ERROR_CODES.AGENT_NOT_RUNNING);
+    }
+
+    if (this.deliverLiveMessage(text)) {
+      log.info({ agentId: this.agentId }, "Message delivered live.");
+      return;
     }
 
     if (!this.injectedMessages) {
@@ -385,6 +390,11 @@ export abstract class AgentRunner extends EventBus<AgentRunnerEvents> {
 
   /** Cancel the in-flight provider query, if any (provider-specific teardown). */
   protected abstract cancelProviderQuery(): void | Promise<void>;
+
+  /** Deliver an injected message into the running query. Returns false when live delivery is unavailable. */
+  protected deliverLiveMessage(_text: string): boolean {
+    return false;
+  }
 
   /** Take and clear any buffered injected messages, joined into a single message. */
   protected drainInjectedMessages(): string | undefined {
