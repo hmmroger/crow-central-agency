@@ -6,11 +6,13 @@ import { DayOfWeekSchema, SchedulerTimeSchema, TIME_MODE, TimeModeSchema } from 
 export const CLAUDE_MODELS = {
   HAIKU: "claude-haiku-5-5",
   HAIKU_4_5: "claude-haiku-4-5",
-  SONNET: "claude-sonnet-5-5",
+  SONNET: "claude-sonnet-5-6",
+  SONNET_5_5: "claude-sonnet-5-5",
   SONNET_5: "claude-sonnet-5",
   SONNET_4_6: "claude-sonnet-4-6",
   SONNET_4_5: "claude-sonnet-4-5",
-  OPUS: "claude-opus-5-5",
+  OPUS: "claude-opus-5-6",
+  OPUS_5_5: "claude-opus-5-5",
   OPUS_5: "claude-opus-5",
   OPUS_4_8: "claude-opus-4-8",
   OPUS_4_7: "claude-opus-4-7",
@@ -87,6 +89,18 @@ export type ModelOption = z.infer<typeof ModelOptionSchema>;
 export const CLAUDE_CODE_MODEL_OPTIONS: readonly ModelOption[] = [
   {
     value: CLAUDE_MODELS.SONNET,
+    label: "Claude Sonnet 5.6",
+    supportedEfforts: [
+      REASONING_EFFORT.LOW,
+      REASONING_EFFORT.MEDIUM,
+      REASONING_EFFORT.HIGH,
+      REASONING_EFFORT.XHIGH,
+      REASONING_EFFORT.MAX,
+    ],
+    supportsAdaptiveThinking: true,
+  },
+  {
+    value: CLAUDE_MODELS.SONNET_5_5,
     label: "Claude Sonnet 5.5",
     supportedEfforts: [
       REASONING_EFFORT.LOW,
@@ -117,6 +131,18 @@ export const CLAUDE_CODE_MODEL_OPTIONS: readonly ModelOption[] = [
   },
   {
     value: CLAUDE_MODELS.OPUS,
+    label: "Claude Opus 5.6",
+    supportedEfforts: [
+      REASONING_EFFORT.LOW,
+      REASONING_EFFORT.MEDIUM,
+      REASONING_EFFORT.HIGH,
+      REASONING_EFFORT.XHIGH,
+      REASONING_EFFORT.MAX,
+    ],
+    supportsAdaptiveThinking: true,
+  },
+  {
+    value: CLAUDE_MODELS.OPUS_5_5,
     label: "Claude Opus 5.5",
     supportedEfforts: [
       REASONING_EFFORT.LOW,
