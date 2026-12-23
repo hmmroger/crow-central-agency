@@ -115,11 +115,12 @@
     "@github/copilot-sdk": {
       "zod": "$zod"
     },
+    "css-select": "7.0.0",
     "mermaid": {
       "katex": "^0.18.10",
       "uuid": "^14.0.0"
     },
-    "minimatch": "11.0.9",
+    "minimatch": "11.0.13",
     "shell-quote": "1.11.0"
   },
   "engines": {
