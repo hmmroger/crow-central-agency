@@ -12,8 +12,8 @@ export const GenerationTypeSchema = z.enum([GENERATION_TYPE.PERSONA, GENERATION_
 
 /**
  * Structured generation request. `type` selects persona vs AGENT.md; the optional hints describe the
- * agent being authored. Presence of `currentPersona` / `currentAgentMd` switches the operation from
- * author/generate to refine/reinforce.
+ * agent being authored. Presence of the current draft matching `type` switches the operation from
+ * author to refine.
  */
 /** Upper bounds keep the always-reachable generation endpoint from driving unbounded token usage. */
 export const GENERATION_LIMITS = {

@@ -15,12 +15,10 @@ const OPERATION_BRIEF = {
       "roughly 100 words or fewer, without labeled sections.",
   },
   [GENERATION_TYPE.AGENT_MD]: {
-    author:
-      "Generate a new AGENT.md operating manual from scratch: the agent's purpose, responsibilities, " +
-      "conventions, and clear do/don't rules, organized with Markdown headings and tight bullet points.",
+    author: "Write a new AGENT.md containing only the workflow steps or rules the request below states or calls for.",
     refine:
-      "Reinforce the existing AGENT.md below. Keep its working structure and rules; incorporate the " +
-      "requested change, tighten vague guidance, and fill gaps without bloating it.",
+      "Refine the existing AGENT.md below: apply the requested change, keep the existing rules, and remove " +
+      "repetition. Never fill gaps or expand it.",
   },
 } as const;
 
@@ -28,7 +26,8 @@ const HINT_LABEL = {
   name: "Agent name",
   description: "Agent description",
   currentPersona: "Current persona (refine this)",
-  currentAgentMd: "Current AGENT.md (reinforce this)",
+  currentAgentMd: "Current AGENT.md (refine this)",
+  coveredPersona: "Agent persona (already covered; do not repeat)",
 } as const;
 
 function appendHint(lines: string[], label: string, value: string | undefined): void {
@@ -50,6 +49,7 @@ export function composeGenerationInstruction(request: GenerateRequest): string {
   if (type === GENERATION_TYPE.PERSONA) {
     appendHint(lines, HINT_LABEL.currentPersona, currentPersona);
   } else {
+    appendHint(lines, HINT_LABEL.coveredPersona, currentPersona);
     appendHint(lines, HINT_LABEL.currentAgentMd, currentAgentMd);
   }
 

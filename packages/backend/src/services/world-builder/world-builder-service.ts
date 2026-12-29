@@ -291,6 +291,7 @@ export class WorldBuilderService {
           prompt: agent.agentMdBrief,
           name: agent.name,
           description: agent.description,
+          currentPersona: persona,
         })
       : undefined;
 
