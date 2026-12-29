@@ -15,7 +15,7 @@ const OPERATION_BRIEF = {
       "roughly 100 words or fewer, without labeled sections.",
   },
   [GENERATION_TYPE.AGENT_MD]: {
-    author: "Write a new AGENT.md containing only the workflow steps or rules the request below states or calls for.",
+    author: "Write a new AGENT.md from the request below.",
     refine:
       "Refine the existing AGENT.md below: apply the requested change, keep the existing rules, and remove " +
       "repetition. Never fill gaps or expand it.",
