@@ -43,7 +43,7 @@ export const AgentBuilderDraftStatusSchema = z.enum([
 export const AGENT_BUILDER_WORD_BUDGET = {
   DESCRIPTION: 30,
   PERSONA_BRIEF: 50,
-  AGENT_MD_BRIEF: 150,
+  AGENT_MD_BRIEF: 60,
 } as const;
 
 export const AGENT_BUILDER_LIMITS = {
