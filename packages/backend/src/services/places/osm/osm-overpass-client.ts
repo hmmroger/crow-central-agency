@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { HTTP_USER_AGENT } from "../../../config/constants.js";
 import { RequestError } from "../../../core/error/request-error.js";
 import { OSM_ELEMENT_TYPE } from "./osm-places-adapter.types.js";
 
 const OVERPASS_SERVICE_NAME = "OverpassAPI";
-const OVERPASS_USER_AGENT = "CrowCentralAgency/1.0";
 const OVERPASS_REQUEST_TIMEOUT_MS = 30_000;
 
 const OverpassElementTypeSchema = z.enum([OSM_ELEMENT_TYPE.NODE, OSM_ELEMENT_TYPE.WAY, OSM_ELEMENT_TYPE.RELATION]);
@@ -54,7 +54,7 @@ export class OverpassClient {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": OVERPASS_USER_AGENT,
+          "User-Agent": HTTP_USER_AGENT,
         },
         body: new URLSearchParams({ data: query }).toString(),
         signal: AbortSignal.timeout(OVERPASS_REQUEST_TIMEOUT_MS),

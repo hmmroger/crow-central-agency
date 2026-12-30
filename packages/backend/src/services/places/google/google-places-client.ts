@@ -1,4 +1,5 @@
 import type z from "zod";
+import { HTTP_USER_AGENT } from "../../../config/constants.js";
 import { RequestError } from "../../../core/error/request-error.js";
 import type { LocationPoint } from "../places-manager.types.js";
 import {
@@ -18,7 +19,6 @@ import { clampResultCount, readGoogleErrorMessage, toLatLng } from "./google-req
 const GOOGLE_PLACES_SERVICE_NAME = "GooglePlacesAPI";
 const GOOGLE_GEOCODING_SERVICE_NAME = "GoogleGeocodingAPI";
 const GOOGLE_REQUEST_TIMEOUT_MS = 5_000;
-const GOOGLE_USER_AGENT = "CrowCentralAgency/1.0";
 
 const GOOGLE_PLACES_BASE_URL = "https://places.googleapis.com/v1";
 const GOOGLE_GEOCODING_BASE_URL = "https://geocode.googleapis.com/v4/geocode";
@@ -161,7 +161,7 @@ export class GooglePlacesClient {
   ): Promise<z.infer<TSchema>> {
     const url = `${GOOGLE_PLACES_BASE_URL}${path}`;
     const headers: Record<string, string> = {
-      "User-Agent": GOOGLE_USER_AGENT,
+      "User-Agent": HTTP_USER_AGENT,
       "X-Goog-Api-Key": this.apiKey,
       "X-Goog-FieldMask": fieldMask,
     };
@@ -207,7 +207,7 @@ export class GooglePlacesClient {
     try {
       response = await fetch(url, {
         headers: {
-          "User-Agent": GOOGLE_USER_AGENT,
+          "User-Agent": HTTP_USER_AGENT,
           "X-Goog-Api-Key": this.apiKey,
         },
         signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),

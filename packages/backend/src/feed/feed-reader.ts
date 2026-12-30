@@ -5,6 +5,7 @@ import { XMLParser } from "fast-xml-parser";
 import { NodeHtmlMarkdown } from "node-html-markdown";
 import { JSDOM } from "jsdom";
 import { isArray } from "es-toolkit/compat";
+import { HTTP_USER_AGENT } from "../config/constants.js";
 import { generateId } from "../utils/id-utils.js";
 import { RequestError } from "../core/error/request-error.js";
 import { AppError } from "../core/error/app-error.js";
@@ -14,9 +15,10 @@ import { getTableCustomTranslator } from "@crow-central-agency/shared";
 
 const log = logger.child({ context: "feed-reader" });
 
-const USER_AGENT_HEADER = "Mozilla/5.0 (compatible; SimplyFeed/0.0.1; RSS Reader)";
 const ACCEPT_ENCODING_HEADER = "gzip, deflate";
-const ACCEPT_HEADER = "text/html,application/xhtml+xml,application/xml";
+const FEED_ACCEPT_HEADER =
+  "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1";
+const PAGE_ACCEPT_HEADER = "text/html, application/xhtml+xml, */*;q=0.1";
 const FETCH_FEED_TIMEOUT_MS = 15000;
 const FEED_LINK_MIME_TYPES = new Set(["application/rss+xml", "application/atom+xml"]);
 const PODCAST_ENCLOSURE_MIME_PREFIXES = ["audio/", "video/"];
@@ -90,9 +92,9 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
 
     const response = await fetch(feed.feedUrl, {
       headers: {
-        Accept: ACCEPT_HEADER,
+        Accept: FEED_ACCEPT_HEADER,
         "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": USER_AGENT_HEADER,
+        "User-Agent": HTTP_USER_AGENT,
       },
       signal: controller.signal,
     });
@@ -207,9 +209,9 @@ export async function discoverFeedCandidates(pageUrl: string): Promise<string[]>
   try {
     const response = await fetch(pageUrl, {
       headers: {
-        Accept: ACCEPT_HEADER,
+        Accept: PAGE_ACCEPT_HEADER,
         "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": USER_AGENT_HEADER,
+        "User-Agent": HTTP_USER_AGENT,
       },
       signal: controller.signal,
     });
