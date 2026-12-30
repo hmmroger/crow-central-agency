@@ -32,6 +32,12 @@ interface FeedEnclosure {
   type?: string;
 }
 
+interface FetchTextResult {
+  response: Response;
+  /** Undefined when the response status is not ok. */
+  body?: string;
+}
+
 interface AtomLink {
   href: string;
   rel?: string;
@@ -91,9 +97,6 @@ const XmlTags = {
  * New validators are returned, not set on the feed: apply them only once the items are stored.
  */
 export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResult> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
-
   try {
     const headers = new Headers({
       Accept: FEED_ACCEPT_HEADER,
@@ -108,7 +111,7 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResu
       headers.set("If-Modified-Since", feed.lastModified);
     }
 
-    const response = await fetch(feed.feedUrl, { headers, signal: controller.signal });
+    const { response, body } = await fetchText(feed.feedUrl, headers);
 
     const isConditional = !!feed.etag || !!feed.lastModified;
     if (isConditional && response.status === HTTP_STATUS_NOT_MODIFIED) {
@@ -116,11 +119,9 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResu
       return { items: [] };
     }
 
-    if (!response.ok) {
+    if (body === undefined) {
       throw new RequestError(`Fetch failed`, response.status);
     }
-
-    const data = await response.text();
 
     const parser = new XMLParser({
       ignoreAttributes: false,
@@ -130,7 +131,7 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResu
       trimValues: true,
     });
 
-    const parsed = parser.parse(data);
+    const parsed = parser.parse(body);
 
     let nsRoot: Record<string, unknown>;
     let channel: Record<string, unknown>;
@@ -215,8 +216,6 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResu
       `Failed to fetch feed: ${error instanceof Error ? error.message : "Unknown error"}`,
       APP_ERROR_CODES.FEED_ERROR
     );
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 
@@ -226,25 +225,19 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResu
  * Throws on failure to fetch/parse the page.
  */
 export async function discoverFeedCandidates(pageUrl: string): Promise<string[]> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
-
   try {
-    const response = await fetch(pageUrl, {
-      headers: {
-        Accept: PAGE_ACCEPT_HEADER,
-        "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": HTTP_USER_AGENT,
-      },
-      signal: controller.signal,
+    const headers = new Headers({
+      Accept: PAGE_ACCEPT_HEADER,
+      "Accept-Encoding": ACCEPT_ENCODING_HEADER,
+      "User-Agent": HTTP_USER_AGENT,
     });
+    const { response, body } = await fetchText(pageUrl, headers);
 
-    if (!response.ok) {
+    if (body === undefined) {
       throw new RequestError(`Fetch failed`, response.status);
     }
 
-    const html = await response.text();
-    const dom = new JSDOM(html);
+    const dom = new JSDOM(body);
     const linkElements = dom.window.document.querySelectorAll('link[rel~="alternate"]');
     const feedUrls: string[] = [];
     const seenUrls = new Set<string>();
@@ -286,6 +279,18 @@ export async function discoverFeedCandidates(pageUrl: string): Promise<string[]>
       `Failed to detect feeds: ${error instanceof Error ? error.message : "Unknown error"}`,
       APP_ERROR_CODES.FEED_ERROR
     );
+  }
+}
+
+async function fetchText(url: string, headers: Headers): Promise<FetchTextResult> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    const body = response.ok ? await response.text() : undefined;
+
+    return { response, body };
   } finally {
     clearTimeout(timeoutId);
   }
