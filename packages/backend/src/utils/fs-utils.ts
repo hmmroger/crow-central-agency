@@ -6,6 +6,9 @@ import path from "node:path";
 import { AppError } from "../core/error/app-error.js";
 import { APP_ERROR_CODES } from "../core/error/app-error.types.js";
 import type { WriteFileOptions } from "./fs-utils.types.js";
+import { generateId } from "./id-utils.js";
+
+const TEMP_FILE_EXT = ".tmp";
 
 /** Type guard for Node.js filesystem errors with an error code */
 export function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
@@ -114,8 +117,17 @@ export async function readJsonFile<T>(filePath: string): Promise<T> {
  * Creates parent directories if they don't exist.
  */
 export async function writeJsonFile(filePath: string, data: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
-  await fs.writeFile(filePath, JSON.stringify(data, undefined, 2), { encoding: "utf-8", mode: 0o600 });
+  const dirPath = path.dirname(filePath);
+  const tempPath = path.join(dirPath, `.${generateId()}${TEMP_FILE_EXT}`);
+  await fs.mkdir(dirPath, { recursive: true, mode: 0o700 });
+
+  try {
+    await fs.writeFile(tempPath, JSON.stringify(data, undefined, 2), { encoding: "utf-8", mode: 0o600 });
+    await fs.rename(tempPath, filePath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**
