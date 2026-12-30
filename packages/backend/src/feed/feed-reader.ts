@@ -1,4 +1,4 @@
-import type { Feed, FeedItem, FeedItemGuid } from "./simply-feed.types.js";
+import type { Feed, FeedFetchResult, FeedItem, FeedItemGuid } from "./simply-feed.types.js";
 import { FeedItemTypes } from "./simply-feed.types.js";
 import { isString } from "es-toolkit";
 import { XMLParser } from "fast-xml-parser";
@@ -20,6 +20,7 @@ const FEED_ACCEPT_HEADER =
   "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1";
 const PAGE_ACCEPT_HEADER = "text/html, application/xhtml+xml, */*;q=0.1";
 const FETCH_FEED_TIMEOUT_MS = 15000;
+const HTTP_STATUS_NOT_MODIFIED = 304;
 const FEED_LINK_MIME_TYPES = new Set(["application/rss+xml", "application/atom+xml"]);
 const PODCAST_ENCLOSURE_MIME_PREFIXES = ["audio/", "video/"];
 const IMAGE_ENCLOSURE_MIME_PREFIX = "image/";
@@ -29,6 +30,12 @@ const XMLNS_ATTR = "@_xmlns";
 interface FeedEnclosure {
   url: string;
   type?: string;
+}
+
+interface FetchTextResult {
+  response: Response;
+  /** Undefined when the response status is not ok. */
+  body?: string;
 }
 
 interface AtomLink {
@@ -85,27 +92,36 @@ const XmlTags = {
   group: "group",
 };
 
-export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
+/**
+ * Fetch the feed and update its metadata in place.
+ * New validators are returned, not set on the feed: apply them only once the items are stored.
+ */
+export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResult> {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
-
-    const response = await fetch(feed.feedUrl, {
-      headers: {
-        Accept: FEED_ACCEPT_HEADER,
-        "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": HTTP_USER_AGENT,
-      },
-      signal: controller.signal,
+    const headers = new Headers({
+      Accept: FEED_ACCEPT_HEADER,
+      "Accept-Encoding": ACCEPT_ENCODING_HEADER,
+      "User-Agent": HTTP_USER_AGENT,
     });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      throw new RequestError(`Fetch failed`, response.status);
+    if (feed.etag) {
+      headers.set("If-None-Match", feed.etag);
     }
 
-    const data = await response.text();
+    if (feed.lastModified) {
+      headers.set("If-Modified-Since", feed.lastModified);
+    }
+
+    const { response, body } = await fetchText(feed.feedUrl, headers);
+
+    const isConditional = !!feed.etag || !!feed.lastModified;
+    if (isConditional && response.status === HTTP_STATUS_NOT_MODIFIED) {
+      feed.lastUpdateTime = Date.now();
+      return { items: [] };
+    }
+
+    if (body === undefined) {
+      throw new RequestError(`Fetch failed`, response.status);
+    }
 
     const parser = new XMLParser({
       ignoreAttributes: false,
@@ -115,7 +131,7 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
       trimValues: true,
     });
 
-    const parsed = parser.parse(data);
+    const parsed = parser.parse(body);
 
     let nsRoot: Record<string, unknown>;
     let channel: Record<string, unknown>;
@@ -183,7 +199,13 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
 
     feed.lastUpdateTime = Date.now();
 
-    return items;
+    return {
+      items,
+      validators: {
+        etag: response.headers.get("etag") ?? undefined,
+        lastModified: response.headers.get("last-modified") ?? undefined,
+      },
+    };
   } catch (error) {
     if (error instanceof AppError || error instanceof RequestError) {
       throw error;
@@ -203,25 +225,19 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
  * Throws on failure to fetch/parse the page.
  */
 export async function discoverFeedCandidates(pageUrl: string): Promise<string[]> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
-
   try {
-    const response = await fetch(pageUrl, {
-      headers: {
-        Accept: PAGE_ACCEPT_HEADER,
-        "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": HTTP_USER_AGENT,
-      },
-      signal: controller.signal,
+    const headers = new Headers({
+      Accept: PAGE_ACCEPT_HEADER,
+      "Accept-Encoding": ACCEPT_ENCODING_HEADER,
+      "User-Agent": HTTP_USER_AGENT,
     });
+    const { response, body } = await fetchText(pageUrl, headers);
 
-    if (!response.ok) {
+    if (body === undefined) {
       throw new RequestError(`Fetch failed`, response.status);
     }
 
-    const html = await response.text();
-    const dom = new JSDOM(html);
+    const dom = new JSDOM(body);
     const linkElements = dom.window.document.querySelectorAll('link[rel~="alternate"]');
     const feedUrls: string[] = [];
     const seenUrls = new Set<string>();
@@ -263,6 +279,18 @@ export async function discoverFeedCandidates(pageUrl: string): Promise<string[]>
       `Failed to detect feeds: ${error instanceof Error ? error.message : "Unknown error"}`,
       APP_ERROR_CODES.FEED_ERROR
     );
+  }
+}
+
+async function fetchText(url: string, headers: Headers): Promise<FetchTextResult> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    const body = response.ok ? await response.text() : undefined;
+
+    return { response, body };
   } finally {
     clearTimeout(timeoutId);
   }

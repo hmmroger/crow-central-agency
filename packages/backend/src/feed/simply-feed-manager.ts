@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Feed, FeedIndexItem, FeedItem } from "./simply-feed.types.js";
+import type { Feed, FeedFetchResult, FeedIndexItem, FeedItem } from "./simply-feed.types.js";
 import { discoverFeedCandidates, fetchItemsAndUpdateFeed } from "./feed-reader.js";
 import { QUERY_USER_PROMPT, SUMMARY_SYSTEM_PROMPT, SUMMARY_USER_PROMPT } from "./system-prompts.js";
 import { logger } from "../utils/logger.js";
@@ -384,14 +384,15 @@ export class SimplyFeedManager extends EventBus<SimplyFeedManagerEvents> {
       return [];
     }
 
-    let items: FeedItem[];
+    let fetchResult: FeedFetchResult;
     try {
-      items = await fetchItemsAndUpdateFeed(feed);
+      fetchResult = await fetchItemsAndUpdateFeed(feed);
     } catch (error) {
       log.error({ feedId: id, feedUrl: feed.feedUrl, error }, `Failed to fetch from url`);
       return [];
     }
 
+    const { items, validators } = fetchResult;
     const currentFeedItems = await this.getItemsFromFeed(feed.id);
     const existingItemKeys = new Set(currentFeedItems.map((item) => item.guid?.guid || item.link));
     const retentionDays = env.FEED_ITEM_RETENTION_DAYS ?? 0;
@@ -447,9 +448,6 @@ export class SimplyFeedManager extends EventBus<SimplyFeedManagerEvents> {
         }
       }
 
-      const updatedItems = [...currentFeedItems, ...newItems].sort((a, b) => b.publishedTime - a.publishedTime);
-      this.cachedItems.set(feed.id, updatedItems);
-
       await this.indexStore.setMany<FeedIndexItem>(
         this.getFeedIndexTable(feed.id),
         processingItems.map((item) => [item.id, this.getFeedIndexItem(item)])
@@ -458,9 +456,19 @@ export class SimplyFeedManager extends EventBus<SimplyFeedManagerEvents> {
         this.getFeedItemTable(feed.id),
         processingItems.map((item) => [item.id, item])
       );
+
+      // Cache only after the save: cached items count as existing, so a failed save would never be retried.
+      const updatedItems = [...currentFeedItems, ...newItems].sort((a, b) => b.publishedTime - a.publishedTime);
+      this.cachedItems.set(feed.id, updatedItems);
+
       // Index after summary+topics are generated so those fields are searchable.
       this.searchIndex.addOrReplace(processingItems);
       log.info(`${processingItems.length} new items processed for feed [${feed.title}]`);
+    }
+
+    if (validators) {
+      feed.etag = validators.etag;
+      feed.lastModified = validators.lastModified;
     }
 
     if (retentionDays > 0) {
