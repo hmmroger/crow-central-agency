@@ -1,4 +1,4 @@
-import type { Feed, FeedItem, FeedItemGuid } from "./simply-feed.types.js";
+import type { Feed, FeedFetchResult, FeedItem, FeedItemGuid } from "./simply-feed.types.js";
 import { FeedItemTypes } from "./simply-feed.types.js";
 import { isString } from "es-toolkit";
 import { XMLParser } from "fast-xml-parser";
@@ -20,6 +20,7 @@ const FEED_ACCEPT_HEADER =
   "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1";
 const PAGE_ACCEPT_HEADER = "text/html, application/xhtml+xml, */*;q=0.1";
 const FETCH_FEED_TIMEOUT_MS = 15000;
+const HTTP_STATUS_NOT_MODIFIED = 304;
 const FEED_LINK_MIME_TYPES = new Set(["application/rss+xml", "application/atom+xml"]);
 const PODCAST_ENCLOSURE_MIME_PREFIXES = ["audio/", "video/"];
 const IMAGE_ENCLOSURE_MIME_PREFIX = "image/";
@@ -85,21 +86,35 @@ const XmlTags = {
   group: "group",
 };
 
-export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
+/**
+ * Fetch the feed and update its metadata in place.
+ * New validators are returned, not set on the feed: apply them only once the items are stored.
+ */
+export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedFetchResult> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
+
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), FETCH_FEED_TIMEOUT_MS);
-
-    const response = await fetch(feed.feedUrl, {
-      headers: {
-        Accept: FEED_ACCEPT_HEADER,
-        "Accept-Encoding": ACCEPT_ENCODING_HEADER,
-        "User-Agent": HTTP_USER_AGENT,
-      },
-      signal: controller.signal,
+    const headers = new Headers({
+      Accept: FEED_ACCEPT_HEADER,
+      "Accept-Encoding": ACCEPT_ENCODING_HEADER,
+      "User-Agent": HTTP_USER_AGENT,
     });
+    if (feed.etag) {
+      headers.set("If-None-Match", feed.etag);
+    }
 
-    clearTimeout(timeoutId);
+    if (feed.lastModified) {
+      headers.set("If-Modified-Since", feed.lastModified);
+    }
+
+    const response = await fetch(feed.feedUrl, { headers, signal: controller.signal });
+
+    const isConditional = !!feed.etag || !!feed.lastModified;
+    if (isConditional && response.status === HTTP_STATUS_NOT_MODIFIED) {
+      feed.lastUpdateTime = Date.now();
+      return { items: [] };
+    }
 
     if (!response.ok) {
       throw new RequestError(`Fetch failed`, response.status);
@@ -183,7 +198,13 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
 
     feed.lastUpdateTime = Date.now();
 
-    return items;
+    return {
+      items,
+      validators: {
+        etag: response.headers.get("etag") ?? undefined,
+        lastModified: response.headers.get("last-modified") ?? undefined,
+      },
+    };
   } catch (error) {
     if (error instanceof AppError || error instanceof RequestError) {
       throw error;
@@ -194,6 +215,8 @@ export async function fetchItemsAndUpdateFeed(feed: Feed): Promise<FeedItem[]> {
       `Failed to fetch feed: ${error instanceof Error ? error.message : "Unknown error"}`,
       APP_ERROR_CODES.FEED_ERROR
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

@@ -41,7 +41,18 @@ export interface Feed {
   firstItemPublishedTime: number;
   lastUpdateTime: number;
 
+  etag?: string;
+  lastModified?: string;
+
   [key: string]: unknown;
+}
+
+export type FeedValidators = Pick<Feed, "etag" | "lastModified">;
+
+export interface FeedFetchResult {
+  items: FeedItem[];
+  /** Undefined when the server reported the feed as not modified. */
+  validators?: FeedValidators;
 }
 
 export interface FeedItem {
