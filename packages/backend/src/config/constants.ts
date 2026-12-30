@@ -9,6 +9,9 @@ export const LLM_PROVIDER_TYPE = {
   CUSTOM: "CUSTOM",
 } as const;
 
+/** User-Agent sent by backend HTTP clients */
+export const HTTP_USER_AGENT = "CrowCentralAgency/1.0 (+https://github.com/hmmroger/crow-central-agency)";
+
 /** Default permission timeout in milliseconds (2 minutes) */
 export const PERMISSION_TIMEOUT_MS = 2 * 60 * 1000;
 

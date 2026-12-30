@@ -1,4 +1,5 @@
 import type z from "zod";
+import { HTTP_USER_AGENT } from "../../../config/constants.js";
 import { RequestError } from "../../../core/error/request-error.js";
 import {
   PhotonResponseSchema,
@@ -8,7 +9,6 @@ import {
 } from "./osm-photon-client.types.js";
 
 const PHOTON_SERVICE_NAME = "PhotonAPI";
-const PHOTON_USER_AGENT = "CrowCentralAgency/1.0";
 const PHOTON_REQUEST_TIMEOUT_MS = 5_000;
 
 /**
@@ -60,7 +60,7 @@ export class PhotonClient {
     let response: Response;
     try {
       response = await fetch(url, {
-        headers: { "User-Agent": PHOTON_USER_AGENT },
+        headers: { "User-Agent": HTTP_USER_AGENT },
         signal: AbortSignal.timeout(PHOTON_REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
