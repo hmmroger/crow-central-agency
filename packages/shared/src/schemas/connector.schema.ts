@@ -1,11 +1,16 @@
 import { z } from "zod";
 
+export const CONNECTOR_RECONNECT_REASON = {
+  EXPIRED: "EXPIRED",
+  MISSING_SCOPES: "MISSING_SCOPES",
+} as const;
+
 export const ConnectorConnectionSchema = z.object({
   profileUsername: z.string(),
   profileDisplayName: z.string().optional(),
   profilePicture: z.string().optional(),
   connectedTimestamp: z.number(),
-  needsReconnect: z.boolean(),
+  reconnectReason: z.enum(CONNECTOR_RECONNECT_REASON).optional(),
 });
 
 export type ConnectorConnection = z.infer<typeof ConnectorConnectionSchema>;

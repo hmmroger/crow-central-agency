@@ -1,12 +1,13 @@
 import { useCallback } from "react";
 import { RefreshCw } from "lucide-react";
-import type { ConnectorInfo } from "@crow-central-agency/shared";
+import { CONNECTOR_RECONNECT_REASON, type ConnectorInfo } from "@crow-central-agency/shared";
 import {
   useConnectorsQuery,
   useDisconnectConnector,
   useConnectConnector,
 } from "../../hooks/queries/use-connectors-query.js";
 import { useConfirmDialog } from "../../hooks/dialogs/use-confirm-dialog.js";
+import { cn } from "../../utils/cn.js";
 import { ACTION_BUTTON_VARIANT, ActionButton } from "../common/action-button.js";
 import { FieldGroup } from "./field-group.js";
 
@@ -129,17 +130,18 @@ function ConnectorRow({ connector, isConnecting, isDisconnecting, onConnect, onD
   }, [onDisconnect, connector.id, connector.label]);
 
   const status = describeStatus(connector);
-  const needsReconnect = connector.connection?.needsReconnect ?? false;
+  const reconnectReason = connector.connection?.reconnectReason;
+  const isExpired = reconnectReason === CONNECTOR_RECONNECT_REASON.EXPIRED;
   const isBusy = isConnecting || isDisconnecting;
 
   return (
     <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border-subtle/60 bg-surface">
       <div className="min-w-0">
         <p className="text-xs font-medium text-text-base">{connector.label}</p>
-        <p className="text-xs text-text-muted truncate">{status}</p>
+        <p className={cn("text-xs text-text-muted", isExpired ? "wrap-break-word" : "truncate")}>{status}</p>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        {connector.connection && needsReconnect && (
+        {reconnectReason && (
           <ActionButton
             label={isConnecting ? "Reconnecting..." : "Reconnect"}
             variant={ACTION_BUTTON_VARIANT.SECONDARY}
@@ -170,7 +172,11 @@ function ConnectorRow({ connector, isConnecting, isDisconnecting, onConnect, onD
 
 function describeStatus(connector: ConnectorInfo): string {
   if (connector.connection) {
-    if (connector.connection.needsReconnect) {
+    if (connector.connection.reconnectReason === CONNECTOR_RECONNECT_REASON.EXPIRED) {
+      return `Access for ${connector.connection.profileUsername} expired or was revoked - reconnect to continue`;
+    }
+
+    if (connector.connection.reconnectReason === CONNECTOR_RECONNECT_REASON.MISSING_SCOPES) {
       return `Connected as ${connector.connection.profileUsername} - reconnect to enable new features`;
     }
 

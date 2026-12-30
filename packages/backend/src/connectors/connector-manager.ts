@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { TIME_MODE, type ConnectorInfo } from "@crow-central-agency/shared";
+import { CONNECTOR_RECONNECT_REASON, TIME_MODE, type ConnectorInfo } from "@crow-central-agency/shared";
 import { env } from "../config/env.js";
 import { container } from "../container.js";
 import { AppError } from "../core/error/app-error.js";
@@ -60,6 +60,10 @@ export class ConnectorManager {
 
     const result: ConnectorInfo[] = [];
     for (const connector of this.connectors.values()) {
+      await this.getAccess(agentId, connector.id).catch((error: unknown) => {
+        log.debug({ err: error, agentId, connectorId: connector.id }, "Connector access check failed");
+      });
+
       const record = await this.connectionStore.get<ConnectionRecord>(
         CONNECTOR_CONNECTIONS_TABLE,
         buildConnectionKey(agentId, connector.id)
@@ -76,8 +80,13 @@ export class ConnectorManager {
           profileDisplayName: record.value.profile.displayName,
           profilePicture: record.value.profile.profilePicture,
           connectedTimestamp: record.value.connectedTimestamp,
-          needsReconnect: !grantCovers(record.value.grantedScopes, connector.scopes()),
         };
+
+        if (record.value.isExpired) {
+          info.connection.reconnectReason = CONNECTOR_RECONNECT_REASON.EXPIRED;
+        } else if (!grantCovers(record.value.grantedScopes, connector.scopes())) {
+          info.connection.reconnectReason = CONNECTOR_RECONNECT_REASON.MISSING_SCOPES;
+        }
       }
 
       result.push(info);
@@ -199,7 +208,7 @@ export class ConnectorManager {
     const connector = this.getConnector(connectorId);
     const connectionKey = buildConnectionKey(agentId, connectorId);
     const recordEntry = await this.connectionStore.get<ConnectionRecord>(CONNECTOR_CONNECTIONS_TABLE, connectionKey);
-    if (!recordEntry) {
+    if (!recordEntry || recordEntry.value.isExpired) {
       throw new AppError(`Connector ${connectorId} is not connected for agent ${agentId}`, APP_ERROR_CODES.NOT_FOUND);
     }
 
@@ -261,7 +270,7 @@ export class ConnectorManager {
       CONNECTOR_CONNECTIONS_TABLE,
       buildConnectionKey(agentId, connectorId)
     );
-    if (!recordEntry) {
+    if (!recordEntry || recordEntry.value.isExpired) {
       throw new AppError(`Connector ${connectorId} is not connected for agent ${agentId}`, APP_ERROR_CODES.NOT_FOUND);
     }
 
@@ -312,9 +321,14 @@ export class ConnectorManager {
       if (error instanceof ConnectorRevokedError) {
         log.info(
           { agentId: record.agentId, connectorId: connector.id },
-          "Connector access revoked at provider - clearing connection"
+          "Connector access expired or revoked at provider - marking connection expired"
         );
-        await this.removeConnection(record.agentId, connector.id, record.credentialKey);
+        await this.connectionStore.set<ConnectionRecord>(
+          CONNECTOR_CONNECTIONS_TABLE,
+          buildConnectionKey(record.agentId, connector.id),
+          { ...record, isExpired: true }
+        );
+        await this.deleteCredentials(record.agentId, connector.id, record.credentialKey);
         throw new AppError(
           `Connector ${connector.id} access was revoked - please reconnect`,
           APP_ERROR_CODES.UNAUTHORIZED
@@ -343,13 +357,16 @@ export class ConnectorManager {
   }
 
   private async removeConnection(agentId: string, connectorId: string, credentialKey: string): Promise<void> {
+    await this.deleteCredentials(agentId, connectorId, credentialKey);
+    await this.connectionStore.delete(CONNECTOR_CONNECTIONS_TABLE, buildConnectionKey(agentId, connectorId));
+  }
+
+  private async deleteCredentials(agentId: string, connectorId: string, credentialKey: string): Promise<void> {
     try {
       await container.credentialStore.delete(credentialKey);
     } catch (error) {
       log.error({ err: error, agentId, connectorId, credentialKey }, "Failed to delete keyring entry");
     }
-
-    await this.connectionStore.delete(CONNECTOR_CONNECTIONS_TABLE, buildConnectionKey(agentId, connectorId));
   }
 
   private getConnector(connectorId: string): Connector {

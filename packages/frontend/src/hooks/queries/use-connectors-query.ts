@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectConnectorResponse, ConnectorInfo } from "@crow-central-agency/shared";
 import { apiClient, unwrapResponse } from "../../services/api-client.js";
-import { connectorKeys } from "../../services/query-keys.js";
+import { agentKeys, connectorKeys } from "../../services/query-keys.js";
 import type { ApiError } from "../../services/api-client.types.js";
 
 /** Fetch the registered connectors for a given agent, with the agent's connection status. */
@@ -31,7 +31,7 @@ export function useConnectConnector() {
   });
 }
 
-/** Disconnect a connector for the given agent. Invalidates the agent's connector list on success. */
+/** Disconnect a connector for the given agent. Invalidates the agent's connector and MCP lists on success. */
 export function useDisconnectConnector() {
   const queryClient = useQueryClient();
   return useMutation<void, ApiError, { agentId: string; id: string }>({
@@ -41,6 +41,7 @@ export function useDisconnectConnector() {
     },
     onSuccess: (_data, { agentId }) => {
       void queryClient.invalidateQueries({ queryKey: connectorKeys.listForAgent(agentId) });
+      void queryClient.invalidateQueries({ queryKey: agentKeys.mcpConfigs(agentId) });
     },
   });
 }

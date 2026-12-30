@@ -56,6 +56,7 @@ export interface ConnectionRecord {
   connectedTimestamp: number;
   grantedScopes: string[];
   credentialKey: string;
+  isExpired?: boolean;
 }
 
 export interface CallbackResult {
