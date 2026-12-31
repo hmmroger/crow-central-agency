@@ -411,8 +411,9 @@ OAuth app, any Google account that's on your Audience test-users list.
 In the agent editor, the **Disconnect** button on the connector row clears
 both the keyring entry and the on-disk metadata for that agent. Revoking
 from the [Google account permissions page](https://myaccount.google.com/permissions)
-is also detected on the next refresh - Crow surfaces it as `UNAUTHORIZED`
-and clears the connection automatically.
+is also detected on the next refresh - Crow deletes the stored credentials and
+the connector row shows that access expired or was revoked, with a
+**Reconnect** button.
 
 ## OpenTelemetry
 

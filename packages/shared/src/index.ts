@@ -572,6 +572,7 @@ export {
 } from "./schemas/session-history.schema.js";
 
 export {
+  CONNECTOR_RECONNECT_REASON,
   ConnectorConnectionSchema,
   ConnectorInfoSchema,
   ConnectConnectorResponseSchema,
