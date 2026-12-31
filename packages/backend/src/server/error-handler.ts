@@ -41,6 +41,7 @@ const HTTP_STATUS_MAP: Record<AppErrorCode, number> = {
   [APP_ERROR_CODES.FEED_FETCH_ERROR]: 502,
   [APP_ERROR_CODES.FEED_INVALID]: 400,
   [APP_ERROR_CODES.PLACES_SOURCE_NOT_REGISTERED]: 400,
+  [APP_ERROR_CODES.CREDENTIAL_STORE_ERROR]: 503,
   [APP_ERROR_CODES.TIMEOUT]: 500,
 };
 
@@ -55,7 +56,7 @@ export function registerErrorHandler(server: FastifyInstance): void {
       const httpStatus = HTTP_STATUS_MAP[error.errorCode] ?? 500;
 
       if (httpStatus >= 500) {
-        log.error({ errorCode: error.errorCode, message: error.message }, "Server error");
+        log.error({ err: error, errorCode: error.errorCode, message: error.message }, "Server error");
       } else {
         log.warn({ errorCode: error.errorCode, message: error.message }, "Client error");
       }
