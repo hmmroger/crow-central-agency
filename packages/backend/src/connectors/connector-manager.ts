@@ -213,7 +213,10 @@ export class ConnectorManager {
     }
 
     const record = recordEntry.value;
-    const stored = await container.credentialStore.get(record.credentialKey);
+    const stored = await container.credentialStore.get(record.credentialKey).catch((error: unknown) => {
+      log.warn({ err: error, agentId, connectorId }, "Failed to read connector credentials");
+      throw error;
+    });
     if (!stored) {
       log.warn(
         { agentId, connectorId, credentialKey: record.credentialKey },
@@ -345,7 +348,13 @@ export class ConnectorManager {
       expiresAt: refreshed.expiresAt,
       grantedScopes: refreshed.grantedScopes.length > 0 ? refreshed.grantedScopes : tokens.grantedScopes,
     };
-    await container.credentialStore.set(record.credentialKey, JSON.stringify(merged));
+    await container.credentialStore.set(record.credentialKey, JSON.stringify(merged)).catch((error: unknown) => {
+      log.warn(
+        { err: error, agentId: record.agentId, connectorId: connector.id },
+        "Failed to save refreshed connector credentials"
+      );
+      throw error;
+    });
 
     if (merged.grantedScopes.length > 0 && !arraysEqualUnordered(merged.grantedScopes, record.grantedScopes)) {
       const updated: ConnectionRecord = { ...record, grantedScopes: merged.grantedScopes };
@@ -357,7 +366,7 @@ export class ConnectorManager {
   }
 
   private async removeConnection(agentId: string, connectorId: string, credentialKey: string): Promise<void> {
-    await this.deleteCredentials(agentId, connectorId, credentialKey);
+    await container.credentialStore.delete(credentialKey);
     await this.connectionStore.delete(CONNECTOR_CONNECTIONS_TABLE, buildConnectionKey(agentId, connectorId));
   }
 
